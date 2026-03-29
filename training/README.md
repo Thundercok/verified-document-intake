@@ -12,6 +12,8 @@ workbench and is not used by the web app.
   documents longer than `max_length` tokens are split instead of cut off.
 - `kie/evaluate.py` turns window predictions back into one prediction per word
   and computes entity-level precision, recall and F1.
+- `kie/train.py` fine-tunes LayoutLMv3 on FUNSD, CORD or both and writes
+  per-test-set entity F1 to `metrics.json`.
 
 ## Conversion rules
 
@@ -107,6 +109,31 @@ those figures; report the `key_mode` and `box_level` used with any result.
 `convert_cord_split` checks that each decoded image has the size given in
 `meta.image_size` and raises if not; pass `check_image_size=False` to skip
 the check.
+
+## Fine-tuning
+
+Needs `torch` and `accelerate` on top of `requirements.txt`, and a GPU for a
+full run:
+
+```bash
+python -m kie.train --data joint --output-dir runs/joint --fp16
+```
+
+`--data funsd|cord|joint`, `--key-mode`, `--box-level`, `--max-length`,
+`--stride`, `--epochs` (default 20), `--learning-rate` (default 1e-5) and
+`--batch-size` (default 2) are the main options. The model and processor go to
+`<output-dir>/model`; `metrics.json` holds the settings, the training loss,
+the label list and entity scores for `funsd-test` and/or `cord-test`.
+No validation-based model selection is done: the last checkpoint is scored.
+
+A CPU smoke run of 4 steps on 4 documents per dataset completed on 2026-12-14
+(torch 2.15.0, transformers 5.27.1); its scores mean nothing beyond "the
+pipeline runs":
+
+```bash
+python -m kie.train --data joint --output-dir runs/smoke \
+  --max-train-docs 4 --max-eval-docs 4 --max-steps 4
+```
 
 ## Tests
 
