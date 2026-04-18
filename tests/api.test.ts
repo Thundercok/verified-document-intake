@@ -85,3 +85,60 @@ test('verify API returns JSON when the request body exceeds the limit', async ()
   assert.equal(response.status, 413);
   assert.deepEqual(await response.json(), { error: 'Request body exceeds the 1 MB limit' });
 });
+
+async function getJson(pathAndQuery: string) {
+  const response = await fetch(`${baseUrl}${pathAndQuery}`);
+  return { status: response.status, type: response.headers.get('content-type') ?? '', body: await response.json() };
+}
+
+test('dataset API rejects malformed paging and filter parameters instead of returning nulls', async () => {
+  for (const query of [
+    'page=abc', 'page=0', 'page=1.5', 'page=-1', 'limit=abc', 'limit=1e3', 'batch=abc',
+    'source=scans', 'gate=accept', 'q=a&q=b', 'pgae=2',
+  ]) {
+    const { status, body } = await getJson(`/api/dataset?${query}`);
+    assert.equal(status, 400, query);
+    assert.equal(typeof body.error, 'string', query);
+  }
+});
+
+test('dataset API keeps valid paging, clamps limit and filters by batch', async () => {
+  const first = await getJson('/api/dataset?page=2&limit=500&batch=1');
+  assert.equal(first.status, 200);
+  assert.equal(first.body.page, 2);
+  assert.equal(first.body.limit, 100);
+  assert.ok(first.body.items.every((item: { batch: number }) => item.batch === 1));
+  const defaults = await getJson('/api/dataset');
+  assert.equal(defaults.body.page, 1);
+  assert.equal(defaults.body.limit, 25);
+  assert.equal(defaults.body.items.length, 25);
+});
+
+test('unknown API routes and methods answer with JSON 404', async () => {
+  for (const [method, route] of [['GET', '/api/nope'], ['GET', '/api/verify'], ['DELETE', '/api/health']]) {
+    const response = await fetch(`${baseUrl}${route}`, { method });
+    assert.equal(response.status, 404, `${method} ${route}`);
+    assert.match(response.headers.get('content-type') ?? '', /application\/json/);
+    assert.match((await response.json()).error, /No API route/);
+  }
+});
+
+test('verify API answers 415, not a misleading kind error, for non-JSON bodies', async () => {
+  const plain = await postVerify(JSON.stringify({ kind: 'pdf_text', payload: { text: 'x' } }), 'text/plain');
+  assert.equal(plain.status, 415);
+  assert.match((await plain.json()).error, /application\/json/);
+  const charset = await postVerify('{}', 'application/json; charset=latin9');
+  assert.equal(charset.status, 415);
+  assert.equal(typeof (await charset.json()).error, 'string');
+});
+
+test('PORT is validated before listening', async () => {
+  const { parseListenPort } = await import('../server');
+  assert.equal(parseListenPort(undefined), 3000);
+  assert.equal(parseListenPort(''), 3000);
+  assert.equal(parseListenPort(' 8080 '), 8080);
+  assert.equal(parseListenPort('0'), 0);
+  for (const bad of ['abc', '-1', '65536', '80.5', '0x50']) {
+    assert.throws(() => parseListenPort(bad), /PORT must be an integer/, bad);
+  }
+});
