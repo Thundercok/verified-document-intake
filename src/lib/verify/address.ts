@@ -89,7 +89,7 @@ export function resolveProvince(text: string): string | null {
   }
   const folded = foldDiacritics(name);
   for (const key of [folded, folded.replace(/\s+/g, '')]) {
-    if (key in PROVINCE_ALIASES) {
+    if (Object.hasOwn(PROVINCE_ALIASES, key)) {
       return PROVINCE_ALIASES[key];
     }
   }
