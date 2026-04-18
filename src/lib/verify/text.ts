@@ -132,6 +132,10 @@ export function placeTone(text: string, style: 'old' | 'new' = 'new'): string {
   return text
     .normalize('NFC')
     .split(/(\s+)/)
-    .map((part) => (/^\s+$/.test(part) || !part ? part : placeSyllable(part, style)))
+    .map((part) => {
+      if (/^\s+$/.test(part) || !part) return part;
+      const m = /^([^\p{L}]*)([\p{L}\p{M}]+)([^\p{L}]*)$/u.exec(part);
+      return m ? m[1] + placeSyllable(m[2], style) + m[3] : placeSyllable(part, style);
+    })
     .join('');
 }

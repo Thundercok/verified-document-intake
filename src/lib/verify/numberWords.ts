@@ -168,7 +168,11 @@ export function parseNumberWords(text: string): number {
   if (unknown.length > 0) {
     throw new Error(`not number words: [${unknown.join(', ')}]`);
   }
-  return parseRecursive(tok, true, false);
+  const value = parseRecursive(tok, true, false);
+  if (!Number.isSafeInteger(value)) {
+    throw new Error(`amount ${value} is too large to compare exactly`);
+  }
+  return value;
 }
 
 const CURRENCY_SUFFIX = /\s*(đồng|vnđ|vnd|đ)\s*$/u;
@@ -183,8 +187,15 @@ export function parseAmountDigits(text: string): number {
     .replace(CURRENCY_SUFFIX, '')
     .replace(/\s+/g, '');
 
+  const exact = (digits: string): number => {
+    const value = Number(digits);
+    if (!Number.isSafeInteger(value)) {
+      throw new Error(`amount "${text}" is too large to compare exactly`);
+    }
+    return value;
+  };
   if (PLAIN_DIGITS.test(s)) {
-    return Number(s);
+    return exact(s);
   }
   for (const [sep, dec] of [
     ['.', ','],
@@ -196,7 +207,7 @@ export function parseAmountDigits(text: string): number {
     if (frac && !/^0{1,2}$/.test(frac)) continue;
     const groupedMatch = GROUPED_DIGITS.exec(head);
     if (PLAIN_DIGITS.test(head) || (groupedMatch && groupedMatch[1] === sep)) {
-      return Number(head.split(sep).join(''));
+      return exact(head.split(sep).join(''));
     }
   }
   throw new Error(`not an amount: "${text}"`);
@@ -236,8 +247,8 @@ export function numberToWords(
     five?: string;
   },
 ): string {
-  if (!Number.isInteger(n) || n < 0) {
-    throw new Error('amount must be a non-negative integer');
+  if (!Number.isSafeInteger(n) || n < 0) {
+    throw new Error('amount must be a non-negative safe integer');
   }
   if (n === 0) return 'không';
 

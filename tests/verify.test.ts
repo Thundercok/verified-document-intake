@@ -144,3 +144,35 @@ test('committed VBCP-NumDate corpus passes strict schema and uniqueness validati
   assert.ok(documents.length > 0, 'the committed corpus should not be empty');
   assert.equal(uniqueIds.size, documents.length, 'every document ID should be unique');
 });
+
+test('amounts beyond exact float range are rejected, never matched after rounding', async () => {
+  const { numberToWords } = await import('../src/lib/verify/index');
+  // 9007199254740993 rounds to 9007199254740992; the two used to compare equal.
+  const words2pow53 =
+    'chín triệu không trăm linh bảy nghìn một trăm chín mươi chín tỷ hai trăm năm mươi tư triệu bảy trăm bốn mươi nghìn chín trăm chín mươi hai';
+  const check = checkAmount('9007199254740993', words2pow53);
+  assert.equal(check.verdict, Verdict.MISMATCH);
+  assert.throws(() => parseAmountDigits('9.007.199.254.740.993'), /too large/);
+  assert.throws(() => parseNumberWords('mười triệu tỷ'), /too large/);
+  assert.throws(() => numberToWords(2 ** 53), /safe integer/);
+  assert.equal(numberToWords(Number.MAX_SAFE_INTEGER).split(' ')[0], 'chín');
+  assert.equal(parseAmountDigits('9007199254740991'), Number.MAX_SAFE_INTEGER);
+});
+
+test('object prototype keys are not provinces', async () => {
+  const { compareAddresses, parseAddress, resolveProvince } = await import('../src/lib/verify/index');
+  for (const name of ['constructor', '__proto__', 'Tỉnh constructor', 'toString']) {
+    assert.equal(resolveProvince(name), null, name);
+  }
+  const fake = 'số 12 Lê Lợi, phường 1, constructor';
+  assert.equal(parseAddress(fake).province, null);
+  assert.equal(compareAddresses(fake, fake).verdict, Verdict.UNDETERMINED);
+  assert.equal(resolveProvince('Thanh Hoá'), 'thanh hóa');
+});
+
+test('placeTone moves tone marks in words followed or preceded by punctuation', async () => {
+  const { placeTone } = await import('../src/lib/verify/index');
+  assert.equal(placeTone('Thanh Hoá, Khánh Hoà.', 'old'), 'Thanh Hóa, Khánh Hòa.');
+  assert.equal(placeTone('(Thúy)', 'new'), '(Thuý)');
+  assert.equal(placeTone('"hòa"', 'new'), '"hoà"');
+});
