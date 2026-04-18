@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseVbcpJsonl, type VbcpDocument } from './src/lib/dataset/vbcpJsonl';
-import { validateVerifierRequest } from './src/lib/api/validation';
+import { parseDatasetQuery, validateVerifierRequest } from './src/lib/api/validation';
 import {
   checkAddressTypical,
   checkAmount,
@@ -164,18 +164,15 @@ export async function createApp(options: { mountFrontend?: boolean } = {}) {
   });
 
   app.get('/api/dataset', (req, res) => {
-    const q = String(req.query.q ?? '')
-      .trim()
-      .toLowerCase();
-    const batch = req.query.batch ? Number(req.query.batch) : null;
-    const docType = String(req.query.docType ?? '').trim();
-    const source = String(req.query.source ?? 'all');
-    const gate = String(req.query.gate ?? 'all');
-    const page = Math.max(1, Number(req.query.page ?? 1));
-    const limit = Math.min(100, Math.max(10, Number(req.query.limit ?? 25)));
+    const parsedQuery = parseDatasetQuery(req.query as Record<string, unknown>);
+    if (!parsedQuery.ok) {
+      res.status(400).json({ error: parsedQuery.error });
+      return;
+    }
+    const { q, batch, docType, source, gate, page, limit } = parsedQuery.value;
 
     const filtered = cachedDocs.filter((doc) => {
-      if (batch !== null && !Number.isNaN(batch) && doc.batch !== batch) return false;
+      if (batch !== null && doc.batch !== batch) return false;
       if (docType && docType !== 'all' && doc.doc_type !== docType) return false;
       if (source === 'scan' && !doc.scan) return false;
       if (source === 'digital' && doc.scan) return false;
@@ -214,6 +211,10 @@ export async function createApp(options: { mountFrontend?: boolean } = {}) {
   });
 
   app.post('/api/verify', (req, res) => {
+    if (!req.is('application/json')) {
+      res.status(415).json({ error: 'Content-Type must be application/json' });
+      return;
+    }
     const validation = validateVerifierRequest(req.body);
     if (!validation.ok) {
       res.status(400).json({ error: validation.error });
@@ -333,6 +334,10 @@ export async function createApp(options: { mountFrontend?: boolean } = {}) {
     }
   });
 
+  app.use('/api', (req, res) => {
+    res.status(404).json({ error: `No API route for ${req.method} ${req.baseUrl}${req.path}` });
+  });
+
   app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (res.headersSent) {
       next(err);
@@ -349,6 +354,14 @@ export async function createApp(options: { mountFrontend?: boolean } = {}) {
       res.status(413).json({ error: 'Request body exceeds the 1 MB limit' });
       return;
     }
+    if (status === 415) {
+      res.status(415).json({ error: 'Request body must be UTF-8 JSON without content encoding' });
+      return;
+    }
+    if (Number.isInteger(status) && status >= 400 && status < 500) {
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Bad request' });
+      return;
+    }
     console.error('Unhandled API error:', err);
     res.status(500).json({ error: 'Internal server error' });
   });
@@ -362,27 +375,51 @@ export async function createApp(options: { mountFrontend?: boolean } = {}) {
     app.use(vite.middlewares);
   } else if (options.mountFrontend !== false) {
     const distPath = path.resolve(__dirname, 'dist');
+    const indexPath = path.join(distPath, 'index.html');
+    if (!fs.existsSync(indexPath)) {
+      throw new Error(`Production build not found at ${indexPath}. Run "npm run build" before "npm start".`);
+    }
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      res.sendFile(indexPath);
     });
   }
 
   return app;
 }
 
+export function parseListenPort(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === '') return 3000;
+  const trimmed = raw.trim();
+  const port = Number(trimmed);
+  if (!/^[0-9]+$/.test(trimmed) || !Number.isInteger(port) || port > 65535) {
+    throw new Error(`PORT must be an integer from 0 to 65535, got "${raw}"`);
+  }
+  return port;
+}
+
 async function startServer() {
-  const app = await createApp();
   const host = process.env.HOST ?? '127.0.0.1';
-  const port = Number(process.env.PORT ?? 3000);
-  app.listen(port, host, () => {
+  const port = parseListenPort(process.env.PORT);
+  const app = await createApp();
+  const server = app.listen(port, host, () => {
     console.log(`Verified Document Intake workbench listening on http://${host}:${port}`);
+  });
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${port} on ${host} is already in use. Stop the other process or set PORT to another port.`);
+    } else if (err.code === 'EACCES') {
+      console.error(`No permission to listen on ${host}:${port}. Use a port above 1023 or another HOST.`);
+    } else {
+      console.error('Server error:', err);
+    }
+    process.exit(1);
   });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   startServer().catch((err) => {
-    console.error('Failed to start server:', err);
+    console.error('Failed to start server:', err instanceof Error ? err.message : err);
     process.exit(1);
   });
 }
