@@ -12,3 +12,26 @@ def test_defaults_match_the_documented_setup():
 def test_stride_must_be_below_max_length():
     with pytest.raises(SystemExit):
         parse_args(["--output-dir", "out", "--max-length", "128", "--stride", "128"])
+
+
+@pytest.mark.parametrize("flags", [
+    ["--batch-size", "0"],
+    ["--grad-accum", "0"],
+    ["--max-train-docs", "0"],
+    ["--max-eval-docs", "-3"],
+    ["--epochs", "0"],
+    ["--epochs", "nan"],
+    ["--learning-rate", "0"],
+    ["--learning-rate", "-1e-5"],
+])
+def test_settings_that_would_fail_late_are_rejected_up_front(flags, capsys):
+    # These used to pass parse_args and fail only after the datasets were
+    # downloaded and encoded (an empty training split, a zero batch size).
+    with pytest.raises(SystemExit):
+        parse_args(["--output-dir", "out", *flags])
+    assert flags[0] in capsys.readouterr().err
+
+
+def test_max_steps_makes_epochs_irrelevant():
+    args = parse_args(["--output-dir", "out", "--max-steps", "4", "--epochs", "0"])
+    assert args.max_steps == 4

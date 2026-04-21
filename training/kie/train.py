@@ -46,6 +46,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if not 0 <= args.stride < args.max_length:
         parser.error("--stride must be in [0, --max-length)")
+    for flag, value in (("--batch-size", args.batch_size), ("--grad-accum", args.grad_accum),
+                        ("--max-train-docs", args.max_train_docs), ("--max-eval-docs", args.max_eval_docs)):
+        if value is not None and value < 1:
+            parser.error(f"{flag} must be at least 1, got {value}")
+    if args.max_steps <= 0 and not args.epochs > 0:
+        parser.error(f"--epochs must be positive when --max-steps is not set, got {args.epochs}")
+    if not args.learning_rate > 0:
+        parser.error(f"--learning-rate must be positive, got {args.learning_rate}")
     return args
 
 
