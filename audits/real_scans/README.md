@@ -579,6 +579,20 @@ diacritics, and the third reader is the cheapest check left for both.
 
 ## Reproduce
 
+**The pipeline code is not on `main`.** `run_scans.py`, `render_pages.swift`, `vision_boxes.swift`,
+`third_reader.py`, `fetch_listing.py`, `build_dl13.py`, `build_dl14.py`, `insample13.py`,
+`filename_check.py` and the `src/document_intake` package were left out when the TypeScript
+workbench was merged into this history (merge `cba186f`). The commands below, and the
+`probe_scan_*.py` scripts that import `run_scans`, need that tree. Check it out next to this one:
+
+```bash
+git worktree add ../vdi-scans fd9e934   # last commit with the full Python pipeline
+cd ../vdi-scans
+```
+
+`rescore.py` does not need this: it extracts each version's frozen code from git by the commits in
+`frozen.json` (so a shallow clone must include those commits; `rescore.py verify` checks).
+
 ```bash
 swiftc -O audits/real_scans/render_pages.swift -o audits/real_scans/work/render_pages
 # PDFs in data/private/vbcp/pdf/<listing index>.pdf, listing in data/private/vbcp/docs.json

@@ -38,3 +38,6 @@ audits/ocr_pilot/work*/
 audits/cccd_qr/work/
 audits/real_scans/work/
 audits/pii_fulltext/work/
+
+# Fine-tuning outputs (model weights, metrics) from training/kie/train.py
+training/runs/
