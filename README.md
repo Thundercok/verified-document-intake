@@ -21,11 +21,11 @@ The server exposes a small JSON API for the workbench:
 
 - `GET /api/health` — process and dataset-load status.
 - `GET /api/overview` — corpus, audit, and coverage summaries.
-- `GET /api/dataset` — paginated corpus records with optional filters.
+- `GET /api/dataset` — paginated corpus records. Optional query parameters: `q` (text search), `batch` (integer), `docType`, `source` (`all`, `scan`, `digital`), `gate` (`all`, `accepted`, `abstained`), `page` (from 1) and `limit` (10 to 100, default 25). An unknown parameter or a malformed value returns `400` with an `error` message.
 - `GET /api/benchmarks/ocr` — OCR benchmark metrics.
 - `POST /api/verify` — run one of the deterministic verifier groups.
 
-The verifier API accepts a `kind` and a `payload`. The supported kinds are `cccd`, `mst_amount`, `date_address`, and `pdf_text`.
+The verifier API accepts a JSON body (`Content-Type: application/json`) with a `kind` and a `payload`. The supported kinds are `cccd`, `mst_amount`, `date_address`, and `pdf_text`. Every error, including an unknown `/api` route, is returned as JSON `{"error": ...}`.
 
 ## Audit summary
 
@@ -99,7 +99,7 @@ npm run build
 - `npm run build` creates the production frontend in `dist/`.
 - `npm start` serves the production build after it has been built.
 
-Run `npm test` to execute the core verifier contract tests. The CI workflow runs type-checking, verifier tests, and a production build on Node.js 22.
+Run `npm test` to execute the verifier and API contract tests. The CI workflow runs type-checking, these tests and a production build on Node.js 22, plus two Python test jobs (see [Development checks](#development-checks)).
 
 ### API smoke checks
 
@@ -122,7 +122,7 @@ curl -X POST http://localhost:3000/api/verify \
 
 ```text
 .
-├── .github/workflows/       # CI: type-check and production build
+├── .github/workflows/       # CI: type-check, tests and build; training and audit-script pytest
 ├── audits/                  # Pre-registered protocols, results, and benchmark artifacts
 ├── dataset/                 # VBCP-NumDate metadata and OCR-text artifacts
 ├── docs/                    # Research plan and developer/privacy guide
@@ -169,13 +169,29 @@ Start with the source records rather than relying on a headline metric:
 
 ## Development checks
 
-The GitHub Actions workflow runs:
+The GitHub Actions workflow has three jobs. The `build` job runs:
 
 ```bash
 npm ci --no-audit --no-fund
 npm run lint
 npm test
 npm run build
+```
+
+The `training` job runs the KIE data-preparation tests (Python 3.13):
+
+```bash
+cd training
+pip install -r requirements.txt
+python -m pytest -rs
+```
+
+The `audit-scripts` job runs the Python tests in `tests/` for `audits/real_scans/acceptor.py` and
+`rescore.py`, from the repository root:
+
+```bash
+pip install -r audits/real_scans/requirements.txt
+python -m pytest -rs tests
 ```
 
 The `tests/` directory covers core selective-gate, Vietnamese text, amount, date, CCCD, tax-code, and copied-PDF-text contracts. Add regression tests alongside changes to verifier behavior.
