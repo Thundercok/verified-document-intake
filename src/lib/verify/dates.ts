@@ -84,6 +84,9 @@ function parseLabelled(tokens: string[]): PartialDate {
         errors.push(err instanceof Error ? err.message : String(err));
       }
     }
+    if (errors.length === 0) {
+      throw new Error("'tháng' without 'năm' (no year stated)");
+    }
     throw new Error(`no reading of 'tháng ... năm ...' parses: ${errors.join('; ')}`);
   }
   const namIdx = tok.indexOf('năm');
@@ -116,6 +119,10 @@ export function compareDates(
   b: string | PartialDate,
   verifier = 'V_DATE',
 ): Check {
+  const blank = (v: string | PartialDate) => typeof v === 'string' && !v.trim();
+  if (blank(a) || blank(b)) {
+    return undetermined(verifier, 'missing date on one or both sides');
+  }
   let da: PartialDate;
   let db: PartialDate;
   try {

@@ -4,6 +4,12 @@ import { Check, match, mismatch, undetermined } from './result';
 export const MST_WEIGHTS = [31, 29, 23, 19, 17, 13, 7, 5, 3] as const;
 
 const STRIP_MST = /[\s.]/g;
+// Word processors and OCR turn the branch hyphen into an en dash, minus sign, etc.
+const UNICODE_DASH = /[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
+
+function compactMst(text: string): string {
+  return text.replace(UNICODE_DASH, '-').replace(STRIP_MST, '');
+}
 const BASE10 = /^[0-9]{10}$/;
 const BRANCH13 = /^([0-9]{10})-?([0-9]{3})$/;
 const PERSONAL12 = /^[0-9]{12}$/;
@@ -44,7 +50,7 @@ export interface MstParsed {
 }
 
 export function parseMst(text: string): MstParsed {
-  const s = text.replace(STRIP_MST, '');
+  const s = compactMst(text);
   if (BASE10.test(s)) {
     const { expected } = checkBase10(s);
     return {
@@ -80,7 +86,7 @@ export function parseMst(text: string): MstParsed {
 }
 
 export function checkMst(text: string, verifier = 'V_MST'): { parsed: MstParsed | null; check: Check } {
-  if (!text.replace(STRIP_MST, '')) {
+  if (!compactMst(text)) {
     return { parsed: null, check: undetermined(verifier, 'empty') };
   }
   try {
