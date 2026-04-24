@@ -55,6 +55,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # rescore.py reads the frozen pipeline code from older commits.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
