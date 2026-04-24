@@ -176,3 +176,54 @@ test('placeTone moves tone marks in words followed or preceded by punctuation', 
   assert.equal(placeTone('(Thúy)', 'new'), '(Thuý)');
   assert.equal(placeTone('"hòa"', 'new'), '"hoà"');
 });
+
+test('a missing date is UNDETERMINED, not a MISMATCH', async () => {
+  const { compareDates, Verdict, parseDate } = await import('../src/lib/verify/index');
+  assert.equal(compareDates('15/01/2025', '').verdict, Verdict.UNDETERMINED);
+  assert.equal(compareDates('', 'ngày 15 tháng 01 năm 2025').verdict, Verdict.UNDETERMINED);
+  assert.equal(compareDates('  ', '  ').verdict, Verdict.UNDETERMINED);
+  // Text that is present but unreadable still counts against the document.
+  assert.equal(compareDates('15/01/2025', 'không rõ').verdict, Verdict.MISMATCH);
+  assert.throws(() => parseDate('ngày 31 tháng 4'), /'tháng' without 'năm'/);
+});
+
+test('tax codes and CCCD numbers accept Unicode dashes', async () => {
+  const { checkMst, checkCccdFormat, Verdict } = await import('../src/lib/verify/index');
+  for (const dash of ['-', '–', '—', '−', '‑', '－']) {
+    const res = checkMst(`0100109106${dash}001`);
+    assert.equal(res.check.verdict, Verdict.MATCH, `MST with U+${dash.codePointAt(0)!.toString(16)}`);
+    assert.equal(res.parsed?.normalized, '0100109106-001');
+    assert.equal(checkCccdFormat(`074${dash}092${dash}004812`).verdict, Verdict.MATCH);
+  }
+  assert.equal(checkMst('0100109106–000').check.verdict, Verdict.MISMATCH);
+});
+
+test('OCR metrics: a candidate with a missing metric is skipped, never shown as 0', async () => {
+  const { parseOcrMetrics } = await import('../src/lib/api/ocrMetrics');
+  const committed = JSON.parse(readFileSync('audits/pii_fulltext/public_ocr_metrics.json', 'utf-8'));
+  const ok = parseOcrMetrics(committed);
+  assert.deepEqual(ok.warnings, []);
+  assert.equal(ok.metrics?.candidates.length, Object.keys(committed.candidates).length);
+  const cers = ok.metrics!.candidates.map((c) => c.cer);
+  assert.deepEqual(cers, [...cers].sort((a, b) => a - b));
+
+  const broken = structuredClone(committed);
+  const first = Object.keys(broken.candidates)[0];
+  delete broken.candidates[first].cer_whitespace_normalized;
+  const res = parseOcrMetrics(broken);
+  assert.equal(res.metrics?.candidates.some((c) => c.name === first), false);
+  assert.match(res.warnings[0], new RegExp(`${first} skipped: cer_whitespace_normalized`));
+  assert.ok(res.metrics!.candidates.every((c) => c.cer > 0));
+
+  assert.equal(parseOcrMetrics({}).metrics, null);
+  assert.equal(parseOcrMetrics({ candidates: { a: {} } }).metrics, null);
+});
+
+test('an empty CCCD number is UNDETERMINED in both CCCD checks', async () => {
+  const { checkCccdConsistency, checkCccdFormat, Verdict } = await import('../src/lib/verify/index');
+  assert.equal(checkCccdFormat(' ').verdict, Verdict.UNDETERMINED);
+  const { card, checks } = checkCccdConsistency(' ', { birthDate: '15/08/1992' });
+  assert.equal(card, null);
+  assert.deepEqual(checks.map((c) => c.verdict), [Verdict.UNDETERMINED]);
+  assert.equal(checkCccdConsistency('12', {}).checks[0].verdict, Verdict.MISMATCH);
+});

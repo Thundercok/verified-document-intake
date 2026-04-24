@@ -4,7 +4,7 @@ import { Check, match, mismatch, undetermined } from './result';
 import { foldDiacritics } from './text';
 import { CCCD_PROVINCE_CODES, OLD_TO_NEW, PROVINCES_POST_2025 } from './vnAdmin';
 
-const STRIP_ID = /[\s.-]/g;
+const STRIP_ID = /[\s.\-\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
 
 export interface CccdInfo {
   number: string;
@@ -71,6 +71,9 @@ export function checkCccdConsistency(
     birthRegistrationPlace?: string | null;
   },
 ): { card: CccdInfo | null; checks: Check[] } {
+  if (!number.replace(STRIP_ID, '')) {
+    return { card: null, checks: [undetermined('V_CCCD_FORMAT', 'empty')] };
+  }
   let card: CccdInfo;
   try {
     card = parseCccd(number);
