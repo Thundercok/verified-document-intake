@@ -43,19 +43,26 @@ export function AuditBenchmarks() {
   );
   const [ocrData, setOcrData] = useState<OcrBenchmarkPayload | null>(null);
   const [ocrLoading, setOcrLoading] = useState(true);
+  const [ocrError, setOcrError] = useState<string | null>(null);
   const [selectedCandidate, setSelectedCandidate] = useState<string>('indra_otsu_deskew');
 
   useEffect(() => {
     fetch('/api/benchmarks/ocr')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: OcrBenchmarkPayload | null) => {
+      .then(async (res) => {
+        if (res.status === 404) {
+          throw new Error('audits/pii_fulltext/public_ocr_metrics.json is missing or has no complete candidate');
+        }
+        if (!res.ok) throw new Error(`server answered HTTP ${res.status}`);
+        return (await res.json()) as OcrBenchmarkPayload;
+      })
+      .then((json) => {
         setOcrData(json);
-        if (json?.candidates?.[0]) {
+        if (json.candidates[0]) {
           setSelectedCandidate(json.candidates[0].name);
         }
-        setOcrLoading(false);
       })
-      .catch(() => setOcrLoading(false));
+      .catch((err) => setOcrError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setOcrLoading(false));
   }, []);
 
   const activeCandidate = ocrData?.candidates.find((c) => c.name === selectedCandidate) ?? null;
@@ -264,9 +271,11 @@ export function AuditBenchmarks() {
             Page-Transcription OCR Benchmark (9 Human-Transcribed Real Scans)
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            {ocrData
-              ? `${ocrData.benchmark} (${ocrData.subset} subset, ${ocrData.goldPages} gold pages). Best measured smoke-check configuration: Indra Otsu + Hough Deskew (9.45% CER).`
-              : 'Loading benchmark metrics from public_ocr_metrics.json...'}
+            {ocrData && ocrData.candidates[0]
+              ? `${ocrData.benchmark} (${ocrData.subset} subset, ${ocrData.goldPages} gold pages). Lowest measured CER: ${ocrData.candidates[0].name} (${(ocrData.candidates[0].cer * 100).toFixed(2)}%).`
+              : ocrLoading
+                ? 'Loading benchmark metrics from public_ocr_metrics.json...'
+                : 'Benchmark metrics unavailable.'}
           </p>
         </div>
 
@@ -404,7 +413,7 @@ export function AuditBenchmarks() {
           </div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-lg p-6 text-sm text-slate-600">
-            Benchmark metrics JSON was not found on disk.
+            Could not load OCR benchmark metrics: {ocrError ?? 'no data'}.
           </div>
         )}
       </section>

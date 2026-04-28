@@ -4,24 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseVbcpJsonl, type VbcpDocument } from './src/lib/dataset/vbcpJsonl';
 import { parseDatasetQuery, validateVerifierRequest } from './src/lib/api/validation';
+import { OcrMetricsSummary, parseOcrMetrics } from './src/lib/api/ocrMetrics';
+import { runCccdForm, runDateAddressForm, runMstAmountForm } from './src/lib/verify/forms';
 import {
-  checkAddressTypical,
-  checkAmount,
-  checkCccdConsistency,
-  checkMst,
-  checkNameTypical,
   cleanCopiedText,
-  compareAddresses,
-  compareDates,
-  compareIdentifiers,
-  compareNames,
-  evaluateSelectiveGate,
-  numberToWords,
-  parseAddress,
-  parseAmountDigits,
-  parseDate,
-  parseNumberWords,
-  placeTone,
 } from './src/lib/verify/index';
 import {
   DOSSIER_SCENARIOS,
@@ -34,30 +20,8 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-interface OcrCandidateSummary {
-  name: string;
-  cer: number;
-  charAccuracy: number;
-  cerNoDiacritics: number;
-  wer: number;
-  wordAccuracy: number;
-  nistF1Exact: number;
-  nistF1Tol03: number;
-  latencyMedianMs: number;
-  latencyP95Ms: number;
-  cerCi95: [number, number];
-  perDocument: Record<string, number>;
-}
-
 let cachedDocs: VbcpDocument[] = [];
-let cachedOcrMetrics: {
-  benchmark: string;
-  subset: string;
-  goldPages: number;
-  scoringPolicy: string;
-  candidates: OcrCandidateSummary[];
-  documents: string[];
-} | null = null;
+let cachedOcrMetrics: OcrMetricsSummary | null = null;
 
 function loadStaticDatasets() {
   const jsonlPath = path.resolve(__dirname, 'dataset/vbcp-numdate/documents.jsonl');
@@ -70,42 +34,9 @@ function loadStaticDatasets() {
   const ocrPath = path.resolve(__dirname, 'audits/pii_fulltext/public_ocr_metrics.json');
   if (fs.existsSync(ocrPath)) {
     try {
-      const parsed = JSON.parse(fs.readFileSync(ocrPath, 'utf-8'));
-      const candidates: OcrCandidateSummary[] = Object.values(parsed.candidates || {}).map(
-        (c: any) => {
-          const perDoc: Record<string, number> = {};
-          for (const [docKey, docVal] of Object.entries<any>(c.per_document || {})) {
-            perDoc[docKey] = Number(docVal.cer_whitespace_normalized ?? 0);
-          }
-          return {
-            name: String(c.name),
-            cer: Number(c.cer_whitespace_normalized ?? 0),
-            charAccuracy: Number(c.character_accuracy_1_minus_cer ?? 0),
-            cerNoDiacritics: Number(c.cer_without_diacritics ?? 0),
-            wer: Number(c.wer ?? 0),
-            wordAccuracy: Number(c.ordered_word_accuracy_1_minus_wer ?? 0),
-            nistF1Exact: Number(c.nist_trait_unordered_word?.['0.0']?.f1 ?? 0),
-            nistF1Tol03: Number(c.nist_trait_unordered_word?.['0.3']?.f1 ?? 0),
-            latencyMedianMs: Number(c.latency_ms_median ?? 0),
-            latencyP95Ms: Number(c.latency_ms_p95 ?? 0),
-            cerCi95: [
-              Number(c.bootstrap_95_ci?.cer95?.[0] ?? 0),
-              Number(c.bootstrap_95_ci?.cer95?.[1] ?? 0),
-            ],
-            perDocument: perDoc,
-          };
-        },
-      );
-      candidates.sort((a, b) => a.cer - b.cer);
-      const documents = candidates[0] ? Object.keys(candidates[0].perDocument) : [];
-      cachedOcrMetrics = {
-        benchmark: String(parsed.benchmark ?? 'nrl-ai/vn-ocr-documents-eval'),
-        subset: String(parsed.subset ?? 'real'),
-        goldPages: Number(parsed.gold_pages ?? 9),
-        scoringPolicy: String(parsed.scoring_policy ?? ''),
-        candidates,
-        documents,
-      };
+      const { metrics, warnings } = parseOcrMetrics(JSON.parse(fs.readFileSync(ocrPath, 'utf-8')));
+      for (const warning of warnings) console.warn(`public_ocr_metrics.json: ${warning}`);
+      cachedOcrMetrics = metrics;
     } catch (err) {
       console.warn('Could not parse public_ocr_metrics.json:', err);
     }
@@ -225,102 +156,58 @@ export async function createApp(options: { mountFrontend?: boolean } = {}) {
     switch (kind) {
       case 'cccd': {
         const { number = '', secondNumber = '', birthDate = '', sex = '', birthPlace = '', nameA = '', nameB = '' } = payload;
-        const { card, checks } = checkCccdConsistency(String(number), {
+        const { card, checks, gate } = runCccdForm({
+          number: String(number),
+          secondNumber: String(secondNumber),
           birthDate: String(birthDate),
           sex: String(sex),
-          birthRegistrationPlace: String(birthPlace),
+          birthPlace: String(birthPlace),
+          nameA: String(nameA),
+          nameB: String(nameB),
         });
-        if (String(secondNumber).trim()) {
-          checks.push(compareIdentifiers(String(number), String(secondNumber), 'V_ID_REPEAT'));
-        }
-        if (String(nameA).trim() && String(nameB).trim()) {
-          checks.push(compareNames(String(nameA), String(nameB), 'V_NAME_COMPARE'));
-        }
-        if (String(nameA).trim()) {
-          checks.push(checkNameTypical(String(nameA), 'V_NAME_LEX'));
-        }
-        res.json({
-          parsed: card,
-          checks,
-          gate: evaluateSelectiveGate(checks),
-        });
+        res.json({ parsed: card, checks, gate });
         return;
       }
       case 'mst_amount': {
         const { mst = '', amountDigits = '', amountWords = '' } = payload;
-        const mstRes = checkMst(String(mst));
-        const checks = [mstRes.check];
-        let parsedDigits: number | null = null;
-        let parsedWords: number | null = null;
-        let canonicalWords: string | null = null;
-
-        if (String(amountDigits).trim() || String(amountWords).trim()) {
-          checks.push(checkAmount(String(amountDigits), String(amountWords)));
-          try {
-            parsedDigits = parseAmountDigits(String(amountDigits));
-            canonicalWords = numberToWords(parsedDigits);
-          } catch {
-            parsedDigits = null;
-          }
-          try {
-            parsedWords = parseNumberWords(String(amountWords));
-          } catch {
-            parsedWords = null;
-          }
-        }
+        const out = runMstAmountForm({
+          mst: String(mst),
+          amountDigits: String(amountDigits),
+          amountWords: String(amountWords),
+        });
         res.json({
           parsed: {
-            mst: mstRes.parsed,
-            parsedDigits,
-            parsedWords,
-            canonicalWords,
+            mst: out.mst,
+            parsedDigits: out.parsedDigits,
+            parsedWords: out.parsedWords,
+            canonicalWords: out.canonicalWords,
           },
-          checks,
-          gate: evaluateSelectiveGate(checks),
+          checks: out.checks,
+          gate: out.gate,
         });
         return;
       }
       case 'date_address': {
         const { dateA = '', dateB = '', addrA = '', addrB = '', toneText = '' } = payload;
-        const checks = [];
-        let parsedDateA = null;
-        let parsedDateB = null;
-
-        if (String(dateA).trim() || String(dateB).trim()) {
-          try {
-            parsedDateA = parseDate(String(dateA));
-          } catch {
-            parsedDateA = null;
-          }
-          try {
-            parsedDateB = parseDate(String(dateB));
-          } catch {
-            parsedDateB = null;
-          }
-          checks.push(compareDates(String(dateA), String(dateB)));
-        }
-
-        let parsedAddrA = null;
-        let parsedAddrB = null;
-        if (String(addrA).trim() || String(addrB).trim()) {
-          parsedAddrA = parseAddress(String(addrA));
-          parsedAddrB = parseAddress(String(addrB));
-          checks.push(compareAddresses(parsedAddrA, parsedAddrB));
-          checks.push(checkAddressTypical(parsedAddrA.street, 'V_ADDR_LEX_A'));
-          checks.push(checkAddressTypical(parsedAddrB.street, 'V_ADDR_LEX_B'));
-        }
-
+        const out = runDateAddressForm({
+          dateA: String(dateA),
+          dateB: String(dateB),
+          addrA: String(addrA),
+          addrB: String(addrB),
+          toneText: String(toneText),
+        });
+        const toneGiven = String(toneText).trim().length > 0;
         res.json({
           parsed: {
-            dateA: parsedDateA,
-            dateB: parsedDateB,
-            addrA: parsedAddrA,
-            addrB: parsedAddrB,
-            toneOld: String(toneText).trim() ? placeTone(String(toneText), 'old') : null,
-            toneNew: String(toneText).trim() ? placeTone(String(toneText), 'new') : null,
+            dateA: out.dateA,
+            dateB: out.dateB,
+            addrA: out.addressesGiven ? out.addrA : null,
+            addrB: out.addressesGiven ? out.addrB : null,
+            toneOld: toneGiven ? out.toneOld : null,
+            toneNew: toneGiven ? out.toneNew : null,
           },
-          checks,
-          gate: evaluateSelectiveGate(checks),
+          checks: out.checks,
+          gate: out.gate,
         });
         return;
       }
