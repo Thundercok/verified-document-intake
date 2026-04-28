@@ -159,8 +159,9 @@ pip install -r requirements.txt
 python -m pytest
 ```
 
-Without `datasets`/`transformers` installed, the three integration tests are
-skipped and the converter tests still run. The fixture holds two real CORD v2
+Tests that need `datasets`, `transformers` or Pillow are skipped when those
+packages are missing (`python -m pytest -rs` lists them); the converter and
+label tests still run. The fixture holds two real CORD v2
 test rows (ground truth only, CC-BY-4.0). The processor test uses a toy
 character-level tokenizer, so it checks word → token alignment of labels and
 boxes, not the `microsoft/layoutlmv3-base` vocabulary.
