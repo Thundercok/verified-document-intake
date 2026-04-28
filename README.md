@@ -23,9 +23,9 @@ The server exposes a small JSON API for the workbench:
 - `GET /api/overview` — corpus, audit, and coverage summaries.
 - `GET /api/dataset` — paginated corpus records. Optional query parameters: `q` (text search), `batch` (integer), `docType`, `source` (`all`, `scan`, `digital`), `gate` (`all`, `accepted`, `abstained`), `page` (from 1) and `limit` (10 to 100, default 25). An unknown parameter or a malformed value returns `400` with an `error` message.
 - `GET /api/benchmarks/ocr` — OCR benchmark metrics.
-- `POST /api/verify` — run one of the deterministic verifier groups.
+- `POST /api/verify` — run one of the deterministic verifier groups. The Verification Workbench runs the same form code (`src/lib/verify/forms.ts`) in the browser, so the page and the API give the same verdicts.
 
-The verifier API accepts a JSON body (`Content-Type: application/json`) with a `kind` and a `payload`. The supported kinds are `cccd`, `mst_amount`, `date_address`, and `pdf_text`. Every error, including an unknown `/api` route, is returned as JSON `{"error": ...}`.
+The verifier API accepts a JSON body (`Content-Type: application/json`) with a `kind` and a `payload`. The supported kinds are `cccd`, `mst_amount`, `date_address`, and `pdf_text`. Every error, including an unknown `/api` route, is returned as JSON `{"error": ...}`. A field left empty yields `undetermined` (no evidence), never `mismatch`; text that is present but cannot be parsed yields `mismatch`. Tax codes and CCCD numbers accept en dashes and other Unicode hyphens as separators.
 
 ## Audit summary
 
