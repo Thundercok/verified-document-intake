@@ -142,3 +142,28 @@ test('PORT is validated before listening', async () => {
     assert.throws(() => parseListenPort(bad), /PORT must be an integer/, bad);
   }
 });
+
+test('verify API and the browser workbench share one implementation per form', async () => {
+  const { runCccdForm, runDateAddressForm, runMstAmountForm } = await import('../src/lib/verify/forms');
+  const cccd = {
+    number: '074092004812', secondNumber: '074 092 004 812', birthDate: '15/08/1992',
+    sex: 'Nam', birthPlace: 'Thành phố Hồ Chí Minh', nameA: 'NGUYỄN VĂN HÒA', nameB: 'Nguyễn Văn Hoà',
+  };
+  const local = runCccdForm(cccd);
+  const remote = await (await postVerify(JSON.stringify({ kind: 'cccd', payload: cccd }))).json();
+  assert.deepEqual(remote, JSON.parse(JSON.stringify({ parsed: local.card, checks: local.checks, gate: local.gate })));
+
+  const money = { mst: '0100109106–001', amountDigits: '12.450.000 đ', amountWords: 'Mười hai triệu bốn trăm năm mươi nghìn đồng chẵn' };
+  const localMoney = runMstAmountForm(money);
+  const remoteMoney = await (await postVerify(JSON.stringify({ kind: 'mst_amount', payload: money }))).json();
+  assert.deepEqual(remoteMoney.checks, JSON.parse(JSON.stringify(localMoney.checks)));
+  assert.equal(remoteMoney.gate.action, 'ACCEPT');
+
+  const dateOnly = { dateA: 'ngày 15 tháng 5 năm 2026', dateB: '', addrA: '', addrB: '', toneText: '' };
+  const localDate = runDateAddressForm(dateOnly);
+  const remoteDate = await (await postVerify(JSON.stringify({ kind: 'date_address', payload: dateOnly }))).json();
+  assert.deepEqual(remoteDate.checks, JSON.parse(JSON.stringify(localDate.checks)));
+  assert.equal(remoteDate.checks[0].verdict, 'undetermined');
+  assert.equal(remoteDate.parsed.addrA, null);
+  assert.equal(remoteDate.parsed.toneOld, null);
+});

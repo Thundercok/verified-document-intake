@@ -1,32 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, AlertTriangle, HelpCircle, RotateCcw, ArrowRight } from 'lucide-react';
 import {
   Check,
   GateDecision,
   Verdict,
-  checkAddressTypical,
-  checkAmount,
-  checkCccdConsistency,
-  checkMst,
-  checkNameTypical,
   cleanCopiedText,
-  compareAddresses,
-  compareDates,
-  compareIdentifiers,
-  compareNames,
-  evaluateSelectiveGate,
-  numberToWords,
-  parseAddress,
-  parseAmountDigits,
-  parseDate,
-  parseNumberWords,
-  placeTone,
-  type CccdInfo,
-  type CleanedTextResult,
-  type MstParsed,
   type ParsedAddress,
-  type PartialDate,
 } from '../lib/verify';
+import { runCccdForm, runDateAddressForm, runMstAmountForm } from '../lib/verify/forms';
 
 type VerifierTab = 'cccd' | 'mst_amount' | 'date_address' | 'pdf_text';
 
@@ -150,182 +131,20 @@ export function VerificationWorkbench() {
     'Chính phủ quy định về chuyển đổi số và xác thực dữ\nliệu hành chính trên nền tảng thiết bị cá nhân.\n\nĐiều 1. Phạm vi điều chỉnh:\n1. Các tài liệu công-\nchứng có ﬁle đính kèm và chữ ký số.\n2. Hồ sơ điện tử được ﬂush khỏi bộ nhớ sau khi xử lý.',
   );
 
-  // Synced verification output (evaluated via /api/verify with instant local compute)
-  const [cccdOut, setCccdOut] = useState<{ card: CccdInfo | null; checks: Check[]; gate: GateDecision }>(() => {
-    const res = checkCccdConsistency(cccdNum, {
-      birthDate,
-      sex,
-      birthRegistrationPlace: birthPlace,
-    });
-    const checks = [
-      ...res.checks,
-      compareIdentifiers(cccdNum, cccdRepeat, 'V_ID_REPEAT'),
-      compareNames(nameA, nameB, 'V_NAME_COMPARE'),
-      checkNameTypical(nameA, 'V_NAME_LEX'),
-    ];
-    return { card: res.card, checks, gate: evaluateSelectiveGate(checks) };
-  });
-
-  const [mstOut, setMstOut] = useState<{
-    parsedMst: MstParsed | null;
-    parsedDigits: number | null;
-    parsedWords: number | null;
-    canonicalWords: string | null;
-    checks: Check[];
-    gate: GateDecision;
-  }>(() => {
-    const mstRes = checkMst(mst);
-    const checks = [mstRes.check, checkAmount(amountDigits, amountWords)];
-    let pd: number | null = null;
-    let pw: number | null = null;
-    let cw: string | null = null;
-    try {
-      pd = parseAmountDigits(amountDigits);
-      cw = numberToWords(pd);
-    } catch {
-      pd = null;
-    }
-    try {
-      pw = parseNumberWords(amountWords);
-    } catch {
-      pw = null;
-    }
-    return {
-      parsedMst: mstRes.parsed,
-      parsedDigits: pd,
-      parsedWords: pw,
-      canonicalWords: cw,
-      checks,
-      gate: evaluateSelectiveGate(checks),
-    };
-  });
-
-  const [dateAddrOut, setDateAddrOut] = useState<{
-    dateA: PartialDate | null;
-    dateB: PartialDate | null;
-    addrA: ParsedAddress;
-    addrB: ParsedAddress;
-    toneOld: string;
-    toneNew: string;
-    checks: Check[];
-    gate: GateDecision;
-  }>(() => {
-    let pda: PartialDate | null = null;
-    let pdb: PartialDate | null = null;
-    try {
-      pda = parseDate(dateA);
-    } catch {
-      pda = null;
-    }
-    try {
-      pdb = parseDate(dateB);
-    } catch {
-      pdb = null;
-    }
-    const paa = parseAddress(addrA);
-    const pab = parseAddress(addrB);
-    const checks = [
-      compareDates(dateA, dateB),
-      compareAddresses(paa, pab),
-      checkAddressTypical(paa.street, 'V_ADDR_LEX_A'),
-      checkAddressTypical(pab.street, 'V_ADDR_LEX_B'),
-    ];
-    return {
-      dateA: pda,
-      dateB: pdb,
-      addrA: paa,
-      addrB: pab,
-      toneOld: placeTone(toneSample, 'old'),
-      toneNew: placeTone(toneSample, 'new'),
-      checks,
-      gate: evaluateSelectiveGate(checks),
-    };
-  });
-
-  const [pdfOut, setPdfOut] = useState<CleanedTextResult>(() => cleanCopiedText(rawPdfText));
-
-  useEffect(() => {
-    const res = checkCccdConsistency(cccdNum, {
-      birthDate,
-      sex,
-      birthRegistrationPlace: birthPlace,
-    });
-    const checks = [...res.checks];
-    if (cccdRepeat.trim()) checks.push(compareIdentifiers(cccdNum, cccdRepeat, 'V_ID_REPEAT'));
-    if (nameA.trim() && nameB.trim()) checks.push(compareNames(nameA, nameB, 'V_NAME_COMPARE'));
-    if (nameA.trim()) checks.push(checkNameTypical(nameA, 'V_NAME_LEX'));
-    setCccdOut({ card: res.card, checks, gate: evaluateSelectiveGate(checks) });
-  }, [cccdNum, cccdRepeat, birthDate, sex, birthPlace, nameA, nameB]);
-
-  useEffect(() => {
-    const mstRes = checkMst(mst);
-    const checks = [mstRes.check];
-    let pd: number | null = null;
-    let pw: number | null = null;
-    let cw: string | null = null;
-    if (amountDigits.trim() || amountWords.trim()) {
-      checks.push(checkAmount(amountDigits, amountWords));
-      try {
-        pd = parseAmountDigits(amountDigits);
-        cw = numberToWords(pd);
-      } catch {
-        pd = null;
-      }
-      try {
-        pw = parseNumberWords(amountWords);
-      } catch {
-        pw = null;
-      }
-    }
-    setMstOut({
-      parsedMst: mstRes.parsed,
-      parsedDigits: pd,
-      parsedWords: pw,
-      canonicalWords: cw,
-      checks,
-      gate: evaluateSelectiveGate(checks),
-    });
-  }, [mst, amountDigits, amountWords]);
-
-  useEffect(() => {
-    let pda: PartialDate | null = null;
-    let pdb: PartialDate | null = null;
-    const checks: Check[] = [];
-    if (dateA.trim() || dateB.trim()) {
-      try {
-        pda = parseDate(dateA);
-      } catch {
-        pda = null;
-      }
-      try {
-        pdb = parseDate(dateB);
-      } catch {
-        pdb = null;
-      }
-      checks.push(compareDates(dateA, dateB));
-    }
-    const paa = parseAddress(addrA);
-    const pab = parseAddress(addrB);
-    if (addrA.trim() || addrB.trim()) {
-      checks.push(compareAddresses(paa, pab));
-      checks.push(checkAddressTypical(paa.street, 'V_ADDR_LEX_A'));
-      checks.push(checkAddressTypical(pab.street, 'V_ADDR_LEX_B'));
-    }
-    setDateAddrOut({
-      dateA: pda,
-      dateB: pdb,
-      addrA: paa,
-      addrB: pab,
-      toneOld: placeTone(toneSample, 'old'),
-      toneNew: placeTone(toneSample, 'new'),
-      checks,
-      gate: evaluateSelectiveGate(checks),
-    });
-  }, [dateA, dateB, addrA, addrB, toneSample]);
-
-  useEffect(() => {
-    setPdfOut(cleanCopiedText(rawPdfText));
-  }, [rawPdfText]);
+  // Same form runners as POST /api/verify, evaluated locally on every edit.
+  const cccdOut = useMemo(
+    () => runCccdForm({ number: cccdNum, secondNumber: cccdRepeat, birthDate, sex, birthPlace, nameA, nameB }),
+    [cccdNum, cccdRepeat, birthDate, sex, birthPlace, nameA, nameB],
+  );
+  const mstOut = useMemo(
+    () => runMstAmountForm({ mst, amountDigits, amountWords }),
+    [mst, amountDigits, amountWords],
+  );
+  const dateAddrOut = useMemo(
+    () => runDateAddressForm({ dateA, dateB, addrA, addrB, toneText: toneSample }),
+    [dateA, dateB, addrA, addrB, toneSample],
+  );
+  const pdfOut = useMemo(() => cleanCopiedText(rawPdfText), [rawPdfText]);
 
   const applyCccdPreset = (preset: 'merged2025' | 'nearMiss' | 'mismatchYear' | 'invalidCode') => {
     if (preset === 'merged2025') {
