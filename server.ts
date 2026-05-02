@@ -305,6 +305,8 @@ async function startServer() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  // `npm start` passes --production instead of NODE_ENV=..., which Windows shells reject.
+  if (process.argv.slice(2).includes('--production')) process.env.NODE_ENV = 'production';
   startServer().catch((err) => {
     console.error('Failed to start server:', err instanceof Error ? err.message : err);
     process.exit(1);
