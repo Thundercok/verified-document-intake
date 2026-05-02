@@ -63,8 +63,15 @@ function validateDocument(value: unknown): string[] {
   for (const key of ['doc_id', 'doc_type', 'pdf_sha256', 'url']) {
     if (!requiredString(value, key)) errors.push(`${key} must be a non-empty string`);
   }
-  for (const key of ['batch', 'pages', 'pdf_bytes', 'header_red_share', 'last_page_red_share']) {
-    if (!finiteNumber(value, key)) errors.push(`${key} must be a finite number`);
+  for (const key of ['batch', 'pages', 'pdf_bytes']) {
+    if (!Number.isSafeInteger(value[key]) || (value[key] as number) < 1) {
+      errors.push(`${key} must be a positive integer`);
+    }
+  }
+  for (const key of ['header_red_share', 'last_page_red_share']) {
+    if (!finiteNumber(value, key) || (value[key] as number) < 0 || (value[key] as number) > 1) {
+      errors.push(`${key} must be a number from 0 to 1`);
+    }
   }
   for (const key of ['scan', 'seal_on_last_page']) {
     if (typeof value[key] !== 'boolean') errors.push(`${key} must be a boolean`);
