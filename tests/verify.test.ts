@@ -227,3 +227,35 @@ test('an empty CCCD number is UNDETERMINED in both CCCD checks', async () => {
   assert.deepEqual(checks.map((c) => c.verdict), [Verdict.UNDETERMINED]);
   assert.equal(checkCccdConsistency('12', {}).checks[0].verdict, Verdict.MISMATCH);
 });
+
+test('addresses ending in the country, a postcode, or written one part per line', async () => {
+  const { compareAddresses, parseAddress, Verdict } = await import('../src/lib/verify/index');
+  const base = 'Số 12 Nguyễn Huệ, Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh';
+  for (const variant of [
+    `${base}, Việt Nam`,
+    `${base}, VIETNAM`,
+    `${base} - Việt Nam`,
+    '12 Nguyễn Huệ, Phường Bến Nghé, Quận 1, Hồ Chí Minh 700000',
+    '12 Nguyễn Huệ\nPhường Bến Nghé\nQuận 1\nTP. Hồ Chí Minh',
+    '12 Nguyễn Huệ\r\nP. Bến Nghé\r\nQ.1\r\nTP.HCM\r\nViệt Nam',
+  ]) {
+    assert.equal(compareAddresses(base, variant).verdict, Verdict.MATCH, JSON.stringify(variant));
+  }
+  assert.equal(parseAddress('Việt Nam').province, null);
+  assert.equal(parseAddress('12 Lê Lợi, Quận 1, Việt Nam').province, null);
+  assert.equal(compareAddresses(base, '12 Nguyễn Huệ, Phường Bến Nghé, Quận 1, Hà Nội, Việt Nam').verdict, Verdict.MISMATCH);
+});
+
+test('VBCP JSONL parser rejects fractional or non-positive counts and shares outside 0..1', () => {
+  for (const [key, value, message] of [
+    ['batch', 1.5, /batch must be a positive integer/],
+    ['batch', 0, /batch must be a positive integer/],
+    ['pages', -2, /pages must be a positive integer/],
+    ['pdf_bytes', 12.5, /pdf_bytes must be a positive integer/],
+    ['header_red_share', 1.2, /header_red_share must be a number from 0 to 1/],
+    ['last_page_red_share', -0.1, /last_page_red_share must be a number from 0 to 1/],
+  ] as const) {
+    const record = { ...validVbcpDocument, [key]: value };
+    assert.throws(() => parseVbcpJsonl(JSON.stringify(record), 'fixture.jsonl'), message, `${key}=${value}`);
+  }
+});

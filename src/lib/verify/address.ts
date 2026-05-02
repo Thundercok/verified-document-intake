@@ -23,7 +23,9 @@ const KIND_PREFIXES: readonly [string, readonly (readonly string[])[]][] = [
 
 const GLUED = /^(p|q)([0-9]+)$/;
 const STREET_FILLER = new Set(['số', 'đường', 'đ', 'sn']);
-const SPLIT_PARTS = /[,;]|\s[-–]\s/;
+const SPLIT_PARTS = /[,;\n\r]|\s[-–]\s/;
+const COUNTRY_NAMES = new Set(['viet nam', 'vietnam', 'vn']);
+const TRAILING_POSTCODE = /\s+[0-9]{5,6}\s*$/;
 const BRVT = /bà\s*rịa\s*[-–]\s*vũng\s*tàu/g;
 
 export const PRE_ONLY = new Set(
@@ -138,7 +140,11 @@ export function parseAddress(text: string): ParsedAddress {
       newProvince: null,
     };
   }
-  const province = resolveProvince(parts[parts.length - 1]);
+  while (parts.length > 1 && COUNTRY_NAMES.has(foldDiacritics(parts[parts.length - 1]))) {
+    parts = parts.slice(0, -1);
+  }
+  const last = parts[parts.length - 1];
+  const province = resolveProvince(last) ?? resolveProvince(last.replace(TRAILING_POSTCODE, ''));
   if (province !== null) {
     parts = parts.slice(0, -1);
   }
