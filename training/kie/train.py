@@ -26,14 +26,19 @@ MODEL_COLUMNS = ["input_ids", "attention_mask", "bbox", "pixel_values", "labels"
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--data", choices=DATA_CHOICES, default="joint")
-    parser.add_argument("--model", default="microsoft/layoutlmv3-base")
-    parser.add_argument("--output-dir", required=True)
-    parser.add_argument("--key-mode", choices=("o", "key", "merge"), default="o")
-    parser.add_argument("--box-level", choices=("word", "line"), default="word")
-    parser.add_argument("--max-length", type=int, default=512)
-    parser.add_argument("--stride", type=int, default=128)
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0], formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument("--data", choices=DATA_CHOICES, default="joint", help="training data; joint = FUNSD + CORD v2")
+    parser.add_argument("--model", default="microsoft/layoutlmv3-base", help="Hugging Face model id or local path")
+    parser.add_argument("--output-dir", required=True, help="model/ and metrics.json are written here")
+    parser.add_argument("--key-mode", choices=("o", "key", "merge"), default="o",
+                        help="CORD key words (TOTAL, CASH): o = label O, key = own <CATEGORY>.KEY entity, "
+                             "merge = part of the value span")
+    parser.add_argument("--box-level", choices=("word", "line"), default="word",
+                        help="CORD boxes: one per word, or the union box of each line")
+    parser.add_argument("--max-length", type=int, default=512, help="tokens per window")
+    parser.add_argument("--stride", type=int, default=128, help="tokens shared by consecutive windows")
     parser.add_argument("--epochs", type=float, default=20.0)
     parser.add_argument("--max-steps", type=int, default=-1, help="overrides --epochs when > 0")
     parser.add_argument("--learning-rate", type=float, default=1e-5)
