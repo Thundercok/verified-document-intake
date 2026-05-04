@@ -35,3 +35,11 @@ def test_settings_that_would_fail_late_are_rejected_up_front(flags, capsys):
 def test_max_steps_makes_epochs_irrelevant():
     args = parse_args(["--output-dir", "out", "--max-steps", "4", "--epochs", "0"])
     assert args.max_steps == 4
+
+
+def test_help_shows_defaults_and_explains_cord_options(capsys):
+    with pytest.raises(SystemExit):
+        parse_args(["--help"])
+    text = " ".join(capsys.readouterr().out.split())
+    assert "(default: 512)" in text and "(default: o)" in text
+    assert "key words" in text and "union box of each line" in text
