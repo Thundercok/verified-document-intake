@@ -54,3 +54,27 @@ def test_fit_separates_a_clean_signal():
     y[:5] = 1 - y[:5]
     w = acceptor.fit(X, y)
     assert w[1] > 2
+
+
+def test_batch_ranges_as_written_in_acceptor_md():
+    import argparse
+
+    import pytest
+
+    assert acceptor.batch_range("3..14") == list(range(3, 15))
+    assert acceptor.batch_range("7") == [7]
+    for bad in ("x..y", "5..3", "3..", "-1", ""):
+        with pytest.raises(argparse.ArgumentTypeError):
+            acceptor.batch_range(bad)
+
+
+def test_missing_private_data_is_reported_not_raised(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(acceptor, "ROOT", tmp_path)
+    monkeypatch.setattr(acceptor, "HERE", tmp_path / "audits" / "real_scans")
+    with pytest.raises(SystemExit, match="batch 3: data/private/vbcp3/scan_rows.json not found"):
+        acceptor.build([3])
+    monkeypatch.setattr(acceptor, "OUT", tmp_path / "out")
+    with pytest.raises(SystemExit, match="run `acceptor.py features 3..14` first"):
+        acceptor.main(["lobo"])

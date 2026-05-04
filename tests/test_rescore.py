@@ -109,3 +109,38 @@ def test_in_sample_entry_swaps_in_the_other_versions_code():
 
 def test_frozen_manifest_matches_git():
     assert R.verify(R.load_manifest()) == []
+
+
+def test_batches_must_be_numbers():
+    manifest = R.load_manifest()
+    assert R.parse_batches(["13", "14"], manifest) == [13, 14]
+    assert R.parse_batches(["all"], manifest) == [e["batch"] for e in manifest["batches"]]
+    with pytest.raises(SystemExit, match="batches must be numbers or 'all', got: abc"):
+        R.parse_batches(["13", "abc"], manifest)
+
+
+def test_preflight_names_every_missing_requirement(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "ROOT", tmp_path)
+    monkeypatch.setattr(R, "PY", tmp_path / ".venv" / "bin" / "python")
+    problems = R.preflight([13], platform="linux")
+    assert any("needs macOS" in p for p in problems)
+    assert any(".venv/bin/python not found" in p for p in problems)
+    assert any("data/private/vbcp13 not found" in p for p in problems)
+
+    (tmp_path / "data" / "private" / "vbcp13").mkdir(parents=True)
+    R.PY.parent.mkdir(parents=True)
+    R.PY.touch()
+    for b in R.BINARIES:
+        (tmp_path / b).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / b).touch()
+    assert R.preflight([13], platform="darwin") == []
+
+
+def test_run_stops_before_building_a_sandbox(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "SANDBOX", tmp_path / "sandbox")
+    monkeypatch.setattr(R, "preflight", lambda batches, platform=None: [f"batch {batches[0]}: missing"])
+    with pytest.raises(SystemExit, match="cannot run:\nbatch 13: missing"):
+        R.main(["run", "13"])
+    with pytest.raises(SystemExit, match="batch 99 is not in frozen.json"):
+        R.main(["run", "99"])
+    assert not (tmp_path / "sandbox").exists()

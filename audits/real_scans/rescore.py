@@ -351,7 +351,29 @@ def summary() -> str:
 def parse_batches(tokens: list[str], manifest: dict) -> list[int]:
     if tokens == ["all"]:
         return [e["batch"] for e in manifest["batches"]]
+    bad = [t for t in tokens if not t.isdigit()]
+    if bad:
+        raise SystemExit(f"batches must be numbers or 'all', got: {' '.join(bad)}")
     return [int(t) for t in tokens]
+
+
+def preflight(batches: list[int], platform: str = sys.platform) -> list[str]:
+    """What `run` needs on this machine, checked before any sandbox is built."""
+    problems = []
+    if platform != "darwin":
+        problems.append("rescore.py run needs macOS: it clones batch data with APFS `cp -c` and uses the "
+                        "compiled macOS page renderer")
+    if not PY.exists():
+        problems.append(f"{PY.relative_to(ROOT)} not found: create the project venv the frozen code runs in")
+    for b in BINARIES:
+        if not (ROOT / b).exists():
+            source = b.replace("/work/", "/") + ".swift"
+            problems.append(f"{b} not found: compile it with `swiftc -O {source} -o {b}` "
+                            "(the .swift source is at commit fd9e934, see audits/real_scans/README.md)")
+    for b in batches:
+        if not (ROOT / batch_dir(b)).is_dir():
+            problems.append(f"batch {b}: {batch_dir(b)} not found (private batch data, not in the repository)")
+    return problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -372,7 +394,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "run":
         if problems := verify(manifest):
             raise SystemExit("frozen.json does not match git:\n" + "\n".join(problems))
-        for b in parse_batches(args.batches, manifest):
+        batches = parse_batches(args.batches, manifest)
+        for b in batches:
+            entry_for(manifest, b, args.as_version)  # unknown batch or version fails before any work
+        if problems := preflight(batches):
+            raise SystemExit("cannot run:\n" + "\n".join(problems))
+        for b in batches:
             m = run_one(entry_for(manifest, b, args.as_version), keep=args.keep)
             state = "FAILED" if m["returncode"] else fmt(m["recount"]) + f" (claim {fmt(m['claim'])})"
             print(f"batch {b} v{m['version']}: {state}", flush=True)

@@ -128,7 +128,27 @@ def rows_path(batch: int) -> Path:
     return box if box.exists() else ROOT / "data" / "private" / f"vbcp{batch}" / "scan_rows.json"
 
 
+def batch_range(token: str) -> list[int]:
+    """`7` or an inclusive range `3..14` (the form ACCEPTOR.md uses)."""
+    lo, sep, hi = token.partition("..")
+    if not lo.isdigit() or (sep and not hi.isdigit()) or (sep and int(hi) < int(lo)):
+        raise argparse.ArgumentTypeError(f"expected a batch number or a range like 3..14, got {token!r}")
+    return list(range(int(lo), int(hi) + 1)) if sep else [int(lo)]
+
+
+def missing_inputs(batches: list[int]) -> list[str]:
+    missing = []
+    for b in batches:
+        priv = ROOT / "data" / "private" / f"vbcp{b}"
+        for path in (rows_path(b), priv / "docs.json"):
+            if not path.exists():
+                missing.append(f"batch {b}: {path.relative_to(ROOT)} not found")
+    return missing
+
+
 def build(batches: list[int]) -> list[dict]:
+    if missing := missing_inputs(batches):
+        raise SystemExit("private batch data not found (it is not in the repository):\n" + "\n".join(missing))
     out = []
     for b in batches:
         rows = json.loads(rows_path(b).read_text(encoding="utf-8"))
@@ -307,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("features")
-    f.add_argument("batches", nargs="+", type=int)
+    f.add_argument("batches", nargs="+", type=batch_range, help="batch numbers or ranges, e.g. 3..14")
     lb = sub.add_parser("lobo")
     lb.add_argument("--l2", type=float, default=1.0)
     lb.add_argument("--model", choices=("logit", "gbm"), default="logit")
@@ -316,10 +336,12 @@ def main(argv: list[str] | None = None) -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / "features.jsonl"
     if args.cmd == "features":
-        items = build(args.batches)
+        items = build(sorted({b for group in args.batches for b in group}))
         path.write_text("".join(json.dumps(it) + "\n" for it in items), encoding="utf-8")
         print(f"{len(items)} documents, {sum(1 for i in items if i['f'])} with a candidate -> {path}")
         return 0
+    if not path.exists():
+        raise SystemExit(f"{path.relative_to(ROOT)} not found: run `acceptor.py features 3..14` first")
     items = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     res = lobo(items, l2=args.l2, n_cal=args.cal, model=args.model)
     fmt = lambda s: f"{s['accepted']}/{s['n']} ({s['coverage']:.1%}), {s['wrong']} wrong, p={s['p']:.3f}{' C' if s['certified'] else ''}"  # noqa: E731
