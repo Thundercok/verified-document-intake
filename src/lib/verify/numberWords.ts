@@ -146,9 +146,18 @@ function parseRecursive(tok: string[], first: boolean, tail: boolean): number {
   return parseGroup(tok, first, tail);
 }
 
+// Invoice label in front of the words: "(Số tiền viết) bằng chữ:", "Tổng cộng tiền thanh toán bằng chữ:".
+const LABEL_WORDS = new Set(['tổng', 'cộng', 'số', 'tiền', 'viết', 'thanh', 'toán']);
+
+function dropAmountLabel(tok: string[]): string[] {
+  const at = tok.findIndex((t, i) => t === 'bằng' && tok[i + 1] === 'chữ');
+  if (at === -1 || !tok.slice(0, at).every((t) => LABEL_WORDS.has(t))) return tok;
+  return tok.slice(at + 2);
+}
+
 export function parseNumberWords(text: string): number {
   const cleaned = clean(text);
-  const tok = cleaned ? cleaned.split(' ') : [];
+  const tok = dropAmountLabel(cleaned ? cleaned.split(' ') : []);
   while (
     tok.length > 0 &&
     (TRAILING.has(tok[tok.length - 1]) || TRAILING_FOLDED.has(foldDiacritics(tok[tok.length - 1])))
@@ -175,7 +184,8 @@ export function parseNumberWords(text: string): number {
   return value;
 }
 
-const CURRENCY_SUFFIX = /\s*(đồng|vnđ|vnd|đ)\s*$/u;
+const CURRENCY_SUFFIX = /\s*(đồng|vnđ|vnd|đ|₫)\s*$/u;
+const CURRENCY_PREFIX = /^\s*(vnđ|vnd|₫)\s*/u;
 const PLAIN_DIGITS = /^[0-9]+$/;
 const GROUPED_DIGITS = /^[0-9]{1,3}(?:([.,])[0-9]{3})(?:\1[0-9]{3})*$/;
 
@@ -185,6 +195,7 @@ export function parseAmountDigits(text: string): number {
     .trim()
     .toLowerCase()
     .replace(CURRENCY_SUFFIX, '')
+    .replace(CURRENCY_PREFIX, '')
     .replace(/\s+/g, '');
 
   const exact = (digits: string): number => {
@@ -214,7 +225,8 @@ export function parseAmountDigits(text: string): number {
 }
 
 export function checkAmount(digits: string, words: string, verifier = 'V_MONEY_WORDS'): Check {
-  if (!digits.trim() || !clean(words)) {
+  const wordTokens = clean(words) ? clean(words).split(' ') : [];
+  if (!digits.trim() || dropAmountLabel(wordTokens).length === 0) {
     return undetermined(verifier, 'missing digits or words');
   }
   let a: number;
