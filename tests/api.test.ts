@@ -167,3 +167,24 @@ test('verify API and the browser workbench share one implementation per form', a
   assert.equal(remoteDate.parsed.addrA, null);
   assert.equal(remoteDate.parsed.toneOld, null);
 });
+
+test('dataset search: Vietnamese dates, numbers without diacritics, eth look-alike and spaces', async () => {
+  const expectOne = async (q: string) => {
+    const { status, body } = await getJson(`/api/dataset?q=${encodeURIComponent(q)}`);
+    assert.equal(status, 200, q);
+    return body.total as number;
+  };
+  const byIso = await expectOne('2026-11-24');
+  assert.ok(byIso > 0);
+  for (const q of ['24/11/2026', '24-11-2026', '24.11.2026']) assert.equal(await expectOne(q), byIso, q);
+  const exact = await expectOne('420/2026/NĐ-CP');
+  assert.equal(exact, 1);
+  for (const q of ['420/2026/nd-cp', '420/2026/NÐ-CP', '420/2026/NĐ - CP']) assert.equal(await expectOne(q), exact, q);
+});
+
+test('dataset search key folds case, diacritics, đ and spaces only', async () => {
+  const { searchKey } = await import('../src/lib/api/datasetSearch');
+  assert.equal(searchKey('420/2026/NĐ - CP'), '420/2026/nd-cp');
+  assert.equal(searchKey('NÐ-CP'), searchKey('nđ-cp'));
+  assert.notEqual(searchKey('420/2026'), searchKey('42/02026'));
+});
