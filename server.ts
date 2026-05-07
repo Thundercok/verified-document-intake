@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseVbcpJsonl, type VbcpDocument } from './src/lib/dataset/vbcpJsonl';
 import { parseDatasetQuery, validateVerifierRequest } from './src/lib/api/validation';
 import { OcrMetricsSummary, parseOcrMetrics } from './src/lib/api/ocrMetrics';
+import { documentMatches } from './src/lib/api/datasetSearch';
 import { runCccdForm, runDateAddressForm, runMstAmountForm } from './src/lib/verify/forms';
 import {
   cleanCopiedText,
@@ -110,10 +111,7 @@ export async function createApp(options: { mountFrontend?: boolean } = {}) {
       const accepted = isDocAccepted(doc);
       if (gate === 'accepted' && !accepted) return false;
       if (gate === 'abstained' && accepted) return false;
-      if (q) {
-        const hay = `${doc.doc_id} ${doc.doc_type} ${doc.label.number ?? ''} ${doc.label.date ?? ''} ${doc.listing_number_normalized ?? ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+      if (q && !documentMatches(doc, q)) return false;
       return true;
     });
 

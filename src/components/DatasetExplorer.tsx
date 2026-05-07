@@ -157,7 +157,7 @@ export function DatasetExplorer({ overview }: { overview: DatasetOverview | null
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search doc ID, number (e.g. 420/2026/NĐ-CP), or date..."
+              placeholder="Search doc ID, number (e.g. 420/2026/NĐ-CP), or date (e.g. 24/11/2026)..."
               className="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:bg-white focus:border-slate-400"
             />
           </div>
@@ -172,7 +172,7 @@ export function DatasetExplorer({ overview }: { overview: DatasetOverview | null
             className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-slate-400"
           >
             <option value="all">All Batches</option>
-            {(overview?.batches ?? [1, 2, 3, 4, 5, 6]).map((b) => (
+            {(overview?.batches ?? []).map((b) => (
               <option key={b} value={String(b)}>
                 Batch {b}
               </option>
