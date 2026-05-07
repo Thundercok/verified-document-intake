@@ -259,3 +259,22 @@ test('VBCP JSONL parser rejects fractional or non-positive counts and shares out
     assert.throws(() => parseVbcpJsonl(JSON.stringify(record), 'fixture.jsonl'), message, `${key}=${value}`);
   }
 });
+
+test('amounts with the invoice label in the words, or the currency before or as ₫', async () => {
+  const { checkAmount, Verdict } = await import('../src/lib/verify/index');
+  const words = 'Mười hai triệu bốn trăm năm mươi nghìn đồng';
+  for (const [digits, w] of [
+    ['12.450.000 đ', `(Bằng chữ: ${words})`],
+    ['12.450.000 đ', `Số tiền viết bằng chữ: ${words}`],
+    ['12.450.000 đ', `Tổng cộng tiền thanh toán bằng chữ: ${words}.`],
+    ['VND 12,450,000', words],
+    ['12.450.000₫', words],
+    ['₫ 12.450.000', words],
+  ]) {
+    assert.equal(checkAmount(digits, w).verdict, Verdict.MATCH, `${digits} | ${w}`);
+  }
+  assert.equal(checkAmount('12.450.000', `Bằng chữ: mười hai triệu`).verdict, Verdict.MISMATCH);
+  assert.equal(checkAmount('100', 'Bằng chữ:').verdict, Verdict.UNDETERMINED);
+  // Only a label made of these words is dropped; anything else is still not a number.
+  assert.equal(checkAmount('100', 'Ghi bằng chữ: một trăm').verdict, Verdict.MISMATCH);
+});

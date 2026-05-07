@@ -25,7 +25,7 @@ The server exposes a small JSON API for the workbench:
 - `GET /api/benchmarks/ocr` — OCR benchmark metrics.
 - `POST /api/verify` — run one of the deterministic verifier groups. The Verification Workbench runs the same form code (`src/lib/verify/forms.ts`) in the browser, so the page and the API give the same verdicts.
 
-The verifier API accepts a JSON body (`Content-Type: application/json`) with a `kind` and a `payload`. The supported kinds are `cccd`, `mst_amount`, `date_address`, and `pdf_text`. Every error, including an unknown `/api` route, is returned as JSON `{"error": ...}`. A field left empty yields `undetermined` (no evidence), never `mismatch`; text that is present but cannot be parsed yields `mismatch`. Tax codes and CCCD numbers accept en dashes and other Unicode hyphens as separators. Addresses may be split by commas, semicolons or line breaks, and may end with `Việt Nam` or a postcode after the province.
+The verifier API accepts a JSON body (`Content-Type: application/json`) with a `kind` and a `payload`. The supported kinds are `cccd`, `mst_amount`, `date_address`, and `pdf_text`. Every error, including an unknown `/api` route, is returned as JSON `{"error": ...}`. A field left empty yields `undetermined` (no evidence), never `mismatch`; text that is present but cannot be parsed yields `mismatch`. Tax codes and CCCD numbers accept en dashes and other Unicode hyphens as separators. Addresses may be split by commas, semicolons or line breaks, and may end with `Việt Nam` or a postcode after the province. Amounts in digits may carry `VND`, `đ` or `₫` before or after the number, and amounts in words may keep the invoice label (`Số tiền viết bằng chữ:`).
 
 ## Audit summary
 
