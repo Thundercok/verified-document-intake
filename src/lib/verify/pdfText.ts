@@ -14,7 +14,10 @@ const LIGATURES: Record<string, string> = {
   '\uFB06': 'st',
 };
 
-const LIST_ITEM = /^\s*(?:[-*•▪–—]|\d+[.)]|\[\d+\]|[A-Za-z][.)])\s+/;
+// Vietnamese legal texts enumerate a) b) ... đ) e), number nested points 1.1., and bullet with "+".
+const LIST_ITEM = /^\s*(?:[-*•▪–—+]|\d+(?:\.\d+)*[.)]|\[\d+\]|[A-Za-zĐđ][.)])\s+/;
+// Article and section headings of a legal document start their own line: "Điều 5.", "Mục 2.", "Chương IV".
+const HEADING = /^\s*(?:Điều\s+\d+[a-zđ]?\.|Mục\s+\d+\.|Chương\s+[IVXLCDM]+\s*$)/u;
 const HYPHEN_END = /[A-Za-zÀ-ỹ]-$/;
 
 export interface CleanedTextResult {
@@ -51,7 +54,7 @@ export function cleanCopiedText(input: string): CleanedTextResult {
 
     let merged = lines[0];
     for (const line of lines.slice(1)) {
-      if (LIST_ITEM.test(line)) {
+      if (LIST_ITEM.test(line) || HEADING.test(line.normalize('NFC'))) {
         merged += `\n${line}`;
         continue;
       }
