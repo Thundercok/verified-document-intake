@@ -85,6 +85,19 @@ test('copied legal text keeps đ) items, nested points, + bullets and article he
   );
 });
 
+test('an unreadable date says how to write it', () => {
+  const iso = compareDates('2024-03-05', '05/03/2024');
+  assert.equal(iso.verdict, 'mismatch');
+  assert.match(iso.detail, /year-first.*dd\/mm\/yyyy/);
+  assert.match(compareDates('05/03/24', '05/03/2024').detail, /two-digit year/);
+  assert.match(compareDates('hôm qua', '05/03/2024').detail, /dd\/mm\/yyyy or 'ngày … tháng … năm …'/);
+  assert.equal(compareDates('Số 12/3/45 ngày 5 tháng 3 năm 2024', '05/03/2024').verdict, 'match');
+});
+
+test('a 9-digit CMND typed as CCCD is named as such', () => {
+  assert.throws(() => parseCccd('025 123 456'), /old CMND/);
+});
+
 
 const validVbcpDocument = {
   doc_id: 'vbcp-test-0001',

@@ -19,6 +19,9 @@ export interface CccdInfo {
 
 export function parseCccd(text: string, referenceYear = new Date().getFullYear()): CccdInfo {
   const s = text.replace(STRIP_ID, '');
+  if (/^[0-9]{9}$/.test(s)) {
+    throw new Error('9 digits is an old CMND number, which encodes no province, sex or year: a CCCD has 12 digits');
+  }
   if (!/^[0-9]{12}$/.test(s)) {
     throw new Error(`CCCD must be 12 digits, got ${s.length} characters`);
   }
