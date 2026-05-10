@@ -73,6 +73,18 @@ test('copied PDF text cleanup joins wrapped words and expands ligatures', () => 
   assert.equal(result.ligaturesReplaced, 1);
 });
 
+test('copied legal text keeps đ) items, nested points, + bullets and article headings on their own lines', () => {
+  const items = cleanCopiedText('Gồm:\na) Một;\nđ) Năm;\n+ Ý phụ\n1.1. Mục con\n1.2. Mục con hai');
+  assert.equal(items.cleaned, 'Gồm:\na) Một;\nđ) Năm;\n+ Ý phụ\n1.1. Mục con\n1.2. Mục con hai');
+  const articles = cleanCopiedText(
+    'Chương I\nĐiều 1. Phạm vi điều chỉnh\nNghị định này quy định\nchi tiết theo quy định tại\nĐiều 5 Luật này.\nĐiều 2. Đối tượng',
+  );
+  assert.equal(
+    articles.cleaned,
+    'Chương I\nĐiều 1. Phạm vi điều chỉnh Nghị định này quy định chi tiết theo quy định tại Điều 5 Luật này.\nĐiều 2. Đối tượng',
+  );
+});
+
 
 const validVbcpDocument = {
   doc_id: 'vbcp-test-0001',
