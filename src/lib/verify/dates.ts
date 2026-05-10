@@ -5,6 +5,9 @@ import { clean } from './text';
 const DMY = /(?<![0-9])([0-9]{1,2})\s*([/.-])\s*([0-9]{1,2})\s*\2\s*([0-9]{4})(?![0-9])/;
 const MY = /(?<![0-9])([0-9]{1,2})\s*[/.-]\s*([0-9]{4})(?![0-9])/;
 const Y_ONLY = /^\s*([0-9]{4})\s*$/;
+const NO_DATE = 'no date found';
+const YEAR_FIRST = /(?<![0-9])[0-9]{4}\s*([/.-])\s*[0-9]{1,2}\s*\1\s*[0-9]{1,2}(?![0-9])/;
+const TWO_DIGIT_YEAR = /(?<![0-9])[0-9]{1,2}\s*([/.-])\s*[0-9]{1,2}\s*\1\s*[0-9]{2}(?![0-9])/;
 const DAY_PREFIX = new Set(['mồng', 'mùng']);
 
 export interface PartialDate {
@@ -93,7 +96,7 @@ function parseLabelled(tokens: string[]): PartialDate {
   if (namIdx !== -1) {
     return createPartialDate(parseTokenValue(tok.slice(namIdx + 1)), null, day);
   }
-  throw new Error('no date labels');
+  throw new Error(`${NO_DATE}: write dd/mm/yyyy or 'ngày … tháng … năm …'`);
 }
 
 export function parseDate(text: string): PartialDate {
@@ -111,7 +114,19 @@ export function parseDate(text: string): PartialDate {
     return createPartialDate(Number(y[1]), null, null);
   }
   const cleaned = clean(raw);
-  return parseLabelled(cleaned ? cleaned.split(' ') : []);
+  try {
+    return parseLabelled(cleaned ? cleaned.split(' ') : []);
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith(NO_DATE)) {
+      if (YEAR_FIRST.test(raw)) {
+        throw new Error('year-first dates (yyyy-mm-dd) are not read, to avoid a day/month guess: write dd/mm/yyyy');
+      }
+      if (TWO_DIGIT_YEAR.test(raw)) {
+        throw new Error('two-digit year is ambiguous: write the full year (dd/mm/yyyy)');
+      }
+    }
+    throw err;
+  }
 }
 
 export function compareDates(
