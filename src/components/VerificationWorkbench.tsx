@@ -666,6 +666,7 @@ export function VerificationWorkbench() {
               rows={10}
               value={rawPdfText}
               onChange={(e) => setRawPdfText(e.target.value)}
+              aria-label="Raw copied PDF text"
               className="w-full flex-1 px-3 py-2.5 text-sm font-mono bg-slate-50/70 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900/15"
             />
           </div>

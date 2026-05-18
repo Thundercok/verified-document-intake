@@ -7,6 +7,7 @@ import {
   VERIFIER_CONTRIBUTIONS,
   type DossierScenarioId,
 } from '../data/auditData';
+import { searchKey } from '../lib/api/datasetSearch';
 import { CCCD_PROVINCE_CODES, MERGER_2025, OLD_TO_NEW } from '../lib/verify/vnAdmin';
 
 export function CoverageMatrix() {
@@ -21,7 +22,7 @@ export function CoverageMatrix() {
   const meetsGo = headlineCoverage >= 40;
 
   const provinceRows = useMemo(() => {
-    const q = provinceSearch.trim().toLowerCase();
+    const q = searchKey(provinceSearch);
     return Object.entries(CCCD_PROVINCE_CODES)
       .map(([code, pre]) => ({
         code,
@@ -33,8 +34,8 @@ export function CoverageMatrix() {
         (r) =>
           !q ||
           r.code.includes(q) ||
-          r.pre.toLowerCase().includes(q) ||
-          r.post.toLowerCase().includes(q),
+          searchKey(r.pre).includes(q) ||
+          searchKey(r.post).includes(q),
       );
   }, [provinceSearch]);
 
@@ -253,6 +254,7 @@ export function CoverageMatrix() {
               value={provinceSearch}
               onChange={(e) => setProvinceSearch(e.target.value)}
               placeholder="Filter code or province..."
+              aria-label="Filter CCCD province codes by code or province name"
               className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:bg-white focus:border-slate-400"
             />
           </div>
