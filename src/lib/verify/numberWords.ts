@@ -1,5 +1,5 @@
 import { Check, match, mismatch, undetermined } from './result';
-import { clean, foldDiacritics } from './text';
+import { clean, dropNumberLabel, foldDiacritics } from './text';
 
 const hasOwn = (record: object, key: PropertyKey): boolean =>
   Object.prototype.hasOwnProperty.call(record, key);
@@ -190,7 +190,7 @@ const PLAIN_DIGITS = /^[0-9]+$/;
 const GROUPED_DIGITS = /^[0-9]{1,3}(?:([.,])[0-9]{3})(?:\1[0-9]{3})*$/;
 
 export function parseAmountDigits(text: string): number {
-  const s = text
+  const s = dropNumberLabel(text)
     .normalize('NFC')
     .trim()
     .toLowerCase()
@@ -226,7 +226,7 @@ export function parseAmountDigits(text: string): number {
 
 export function checkAmount(digits: string, words: string, verifier = 'V_MONEY_WORDS'): Check {
   const wordTokens = clean(words) ? clean(words).split(' ') : [];
-  if (!digits.trim() || dropAmountLabel(wordTokens).length === 0) {
+  if (!dropNumberLabel(digits).trim() || dropAmountLabel(wordTokens).length === 0) {
     return undetermined(verifier, 'missing digits or words');
   }
   let a: number;

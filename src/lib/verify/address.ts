@@ -1,5 +1,5 @@
 import { Check, match, mismatch, undetermined } from './result';
-import { clean, foldDiacritics, sameTextKey, textKey } from './text';
+import { clean, dropTextLabel, foldDiacritics, sameTextKey, textKey } from './text';
 import {
   OLD_TO_NEW,
   PROVINCE_ALIASES,
@@ -128,7 +128,7 @@ export interface ParsedAddress {
 }
 
 export function parseAddress(text: string): ParsedAddress {
-  const raw = text.normalize('NFC').toLowerCase().replace(BRVT, 'bà rịa vũng tàu');
+  const raw = dropTextLabel(text).normalize('NFC').toLowerCase().replace(BRVT, 'bà rịa vũng tàu');
   let parts = raw.split(SPLIT_PARTS).filter((p) => clean(p));
   if (parts.length === 0) {
     return {

@@ -1,5 +1,5 @@
 import { Check, match, undetermined } from './result';
-import { clean, foldDiacritics, syllableKey, syllableKeyString } from './text';
+import { clean, dropTextLabel, foldDiacritics, syllableKey, syllableKeyString } from './text';
 
 const SURNAME_LIST = `
 nguyễn trần lê phạm hoàng huỳnh phan vũ võ đặng bùi đỗ hồ ngô dương lý đào đoàn vương trịnh
@@ -64,7 +64,7 @@ export function nearMiss(word: string, lexicon: LexiconIndex): string[] {
 }
 
 export function checkNameTypical(name: string, verifier = 'V_NAME_LEX'): Check {
-  const cleaned = clean(name);
+  const cleaned = clean(dropTextLabel(name));
   const tok = cleaned ? cleaned.split(' ') : [];
   if (tok.length === 0) {
     return undetermined(verifier, 'empty name');
