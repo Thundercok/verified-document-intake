@@ -1,10 +1,13 @@
 import { parseAddress } from './address';
 import { parseDate } from './dates';
 import { Check, match, mismatch, undetermined } from './result';
-import { foldDiacritics } from './text';
+import { dropNumberLabel, dropTextLabel, foldDiacritics } from './text';
 import { CCCD_PROVINCE_CODES, OLD_TO_NEW, PROVINCES_POST_2025 } from './vnAdmin';
 
 const STRIP_ID = /[\s.\-\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
+
+/** Digits of an ID number as typed or copied: separators and a leading "Số CCCD:" label dropped. */
+const compactId = (text: string) => dropNumberLabel(text).replace(STRIP_ID, '');
 
 export interface CccdInfo {
   number: string;
@@ -18,7 +21,7 @@ export interface CccdInfo {
 }
 
 export function parseCccd(text: string, referenceYear = new Date().getFullYear()): CccdInfo {
-  const s = text.replace(STRIP_ID, '');
+  const s = compactId(text);
   if (/^[0-9]{9}$/.test(s)) {
     throw new Error('9 digits is an old CMND number, which encodes no province, sex or year: a CCCD has 12 digits');
   }
@@ -48,7 +51,7 @@ export function parseCccd(text: string, referenceYear = new Date().getFullYear()
 }
 
 export function checkCccdFormat(text: string, verifier = 'V_CCCD_FORMAT'): Check {
-  if (!text.replace(STRIP_ID, '')) {
+  if (!compactId(text)) {
     return undetermined(verifier, 'empty');
   }
   try {
@@ -60,7 +63,7 @@ export function checkCccdFormat(text: string, verifier = 'V_CCCD_FORMAT'): Check
 }
 
 function normaliseSex(text: string): 'nam' | 'nữ' | null {
-  const folded = foldDiacritics(text);
+  const folded = foldDiacritics(dropTextLabel(text));
   if (folded === 'nam' || folded === 'male') return 'nam';
   if (folded === 'nu' || folded === 'female') return 'nữ';
   return null;
@@ -74,7 +77,7 @@ export function checkCccdConsistency(
     birthRegistrationPlace?: string | null;
   },
 ): { card: CccdInfo | null; checks: Check[] } {
-  if (!number.replace(STRIP_ID, '')) {
+  if (!compactId(number)) {
     return { card: null, checks: [undetermined('V_CCCD_FORMAT', 'empty')] };
   }
   let card: CccdInfo;

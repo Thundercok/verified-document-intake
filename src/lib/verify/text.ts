@@ -74,11 +74,39 @@ export function foldDiacritics(text: string): string {
   return clean(text).replace(/đ/g, 'd').normalize('NFD').replace(COMBINING_MARK, '');
 }
 
+// Words of the field labels printed on CCCD cards, invoices and forms ("Họ và tên / Full name:",
+// "Giới tính:", "Nơi thường trú:", "Địa chỉ:"), folded. A copied label is dropped only when every
+// word before the first colon is one of these, so a value is never cut.
+const FIELD_LABEL_WORDS = new Set([
+  'ho', 'va', 'ten', 'chu', 'dem', 'khai', 'sinh', 'full', 'name', 'gioi', 'tinh', 'sex',
+  'noi', 'dang', 'ky', 'thuong', 'tru', 'tam', 'cu', 'o', 'hien', 'tai', 'que', 'quan',
+  'dia', 'chi', 'lien', 'he', 'address', 'place', 'of', 'birth', 'origin', 'residence',
+]);
+const LABEL_COLON = /[:\uFF1A]/;
+
+/** Drop a leading text-field label copied with the value: "Họ và tên: NGUYỄN VĂN A" -> "NGUYỄN VĂN A". */
+export function dropTextLabel(text: string): string {
+  const colon = LABEL_COLON.exec(text);
+  if (!colon) return text;
+  const words = foldDiacritics(text.slice(0, colon.index)).split(' ').filter(Boolean);
+  if (words.length === 0 || !words.every((w) => FIELD_LABEL_WORDS.has(w))) return text;
+  return text.slice(colon.index + 1);
+}
+
+/** Drop a leading label copied with a number: "Mã số thuế: 0100109106", "Số / No.: 0740…". The label holds no digit. */
+export function dropNumberLabel(text: string): string {
+  const colon = LABEL_COLON.exec(text);
+  if (!colon || /[0-9]/.test(text.slice(0, colon.index))) return text;
+  return text.slice(colon.index + 1);
+}
+
 /**
  * Compare two renderings of a person's name.
  * MATCH only when every syllable has the same letters and the same tone.
  */
 export function compareNames(a: string, b: string, verifier = 'V_NAME'): Check {
+  a = dropTextLabel(a);
+  b = dropTextLabel(b);
   if (!clean(a) || !clean(b)) {
     return undetermined(verifier, 'empty name');
   }

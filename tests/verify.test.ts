@@ -303,3 +303,50 @@ test('amounts with the invoice label in the words, or the currency before or as 
   // Only a label made of these words is dropped; anything else is still not a number.
   assert.equal(checkAmount('100', 'Ghi bằng chữ: một trăm').verdict, Verdict.MISMATCH);
 });
+
+test('field labels copied with the value are dropped: name, sex, places, CCCD, MST, amount digits', async () => {
+  const { runCccdForm, runMstAmountForm, runDateAddressForm } = await import('../src/lib/verify/forms');
+  const { Verdict } = await import('../src/lib/verify/index');
+  const verdicts = (checks: { verifier: string; verdict: string }[]) =>
+    Object.fromEntries(checks.map((c) => [c.verifier, c.verdict]));
+
+  const empty = { number: '', secondNumber: '', birthDate: '', sex: '', birthPlace: '', nameA: '', nameB: '' };
+  const card = runCccdForm({
+    number: 'Số / No.: 074092004812',
+    secondNumber: '',
+    birthDate: 'Ngày sinh: 15/08/1992',
+    sex: 'Giới tính / Sex: Nam',
+    birthPlace: 'Nơi đăng ký khai sinh: Thành phố Hồ Chí Minh',
+    nameA: 'Họ và tên / Full name: NGUYỄN VĂN HÒA',
+    nameB: 'Nguyễn Văn Hoà',
+  });
+  assert.deepEqual(verdicts(card.checks), {
+    V_CCCD_FORMAT: Verdict.MATCH,
+    V_CCCD_YEAR: Verdict.MATCH,
+    V_CCCD_SEX: Verdict.MATCH,
+    V_CCCD_PROVINCE: Verdict.MATCH,
+    V_NAME_COMPARE: Verdict.MATCH,
+    V_NAME_LEX: Verdict.MATCH,
+  });
+  // The label is only dropped, never read as the value: the sex still has to agree.
+  const wrongSex = runCccdForm({ ...empty, number: 'CCCD: 074092004812', sex: 'Giới tính: Nữ' });
+  assert.equal(verdicts(wrongSex.checks).V_CCCD_SEX, Verdict.MISMATCH);
+
+  const invoice = runMstAmountForm({
+    mst: 'Mã số thuế / Tax code: 0100109106',
+    amountDigits: 'Tổng cộng tiền thanh toán: 12.450.000 đ',
+    amountWords: 'Mười hai triệu bốn trăm năm mươi nghìn đồng',
+  });
+  assert.deepEqual(verdicts(invoice.checks), { V_MST: Verdict.MATCH, V_MONEY_WORDS: Verdict.MATCH });
+  assert.equal(runMstAmountForm({ mst: 'MST:', amountDigits: 'Tổng cộng:', amountWords: 'một trăm' }).gate.undeterminedCount, 2);
+
+  const addr = runDateAddressForm({
+    dateA: '', dateB: '', toneText: '',
+    addrA: 'Địa chỉ thường trú: 12 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM',
+    addrB: '12 Nguyễn Huệ, Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh',
+  });
+  assert.equal(verdicts(addr.checks).V_ADDR, Verdict.MATCH);
+  // A colon inside the value, or a prefix that is not a label, is left alone.
+  assert.equal(runMstAmountForm({ mst: '', amountDigits: '10:30 1.000', amountWords: 'một nghìn' }).checks[1].verdict, Verdict.MISMATCH);
+  assert.equal(verdicts(runCccdForm({ ...empty, nameA: 'Ông: Nguyễn Văn Hòa', nameB: 'Nguyễn Văn Hòa' }).checks).V_NAME_COMPARE, Verdict.MISMATCH);
+});
