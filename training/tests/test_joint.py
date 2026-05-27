@@ -215,6 +215,20 @@ def test_row_converter_names_undecoded_image_instead_of_attribute_error():
         _cord_row_to_funsd(example, cord_names(), True, "word", "o")
 
 
+def test_convert_cord_split_errors_name_the_row_and_the_key_mode():
+    datasets = pytest.importorskip("datasets")
+    from kie.joint import convert_cord_split, cord_label_names_from_split
+
+    gts = [json.dumps(row["ground_truth"]) for row in ROWS]
+    split = datasets.Dataset.from_dict({"ground_truth": gts})
+    names_o = cord_label_names_from_split(split, key_mode="o")
+    with pytest.raises(KeyError, match=r"row 0: labels not in label set.*key_mode='key'"):
+        convert_cord_split(split, names_o, key_mode="key")
+    broken = datasets.Dataset.from_dict({"ground_truth": [gts[0], "{not json"]})
+    with pytest.raises(CordFormatError, match="row 1: ground_truth is not valid JSON"):
+        convert_cord_split(broken, names_o)
+
+
 def _toy_layoutlmv3_processor():
     """LayoutLMv3 processor with a byte-level, character-per-token vocabulary.
 

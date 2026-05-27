@@ -43,3 +43,21 @@ def test_help_shows_defaults_and_explains_cord_options(capsys):
     text = " ".join(capsys.readouterr().out.split())
     assert "(default: 512)" in text and "(default: o)" in text
     assert "key words" in text and "union box of each line" in text
+
+
+def test_missing_torch_stops_before_any_download(monkeypatch):
+    import importlib.util
+
+    from kie import train
+
+    real_find_spec = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec",
+                        lambda name, *rest: None if name in ("torch", "accelerate") else real_find_spec(name, *rest))
+
+    def no_download(args):
+        raise AssertionError("datasets were loaded before the missing packages were reported")
+
+    monkeypatch.setattr(train, "load_splits", no_download)
+    with pytest.raises(SystemExit) as stop:
+        train.main(["--output-dir", "out"])
+    assert "torch, accelerate" in str(stop.value) and "Nothing was downloaded" in str(stop.value)

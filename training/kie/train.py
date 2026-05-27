@@ -62,6 +62,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return args
 
 
+TRAINING_PACKAGES = ("torch", "accelerate", "datasets", "transformers")
+
+
+def missing_training_packages() -> list[str]:
+    from importlib.util import find_spec
+
+    return [name for name in TRAINING_PACKAGES if find_spec(name) is None]
+
+
 def _head(split: Any, limit: int | None) -> Any:
     return split if limit is None else split.select(range(min(limit, len(split))))
 
@@ -122,6 +131,14 @@ def score_split(trainer: Any, split: Any, windows: Any, label_names: Sequence[st
 
 def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
     args = parse_args(argv)
+    # Without torch the run used to download and convert both datasets, then fail
+    # in the first encoding step ("PyTorch needs to be installed ...").
+    missing = missing_training_packages()
+    if missing:
+        raise SystemExit(
+            f"kie.train needs {', '.join(missing)}, not installed here. Nothing was downloaded.\n"
+            "Install: pip install -r requirements.txt torch accelerate (see training/README.md, Fine-tuning)."
+        )
     from transformers import (
         LayoutLMv3ForTokenClassification, LayoutLMv3Processor, Trainer, TrainingArguments,
         default_data_collator, set_seed,
@@ -172,7 +189,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
             "data": args.data, "model": args.model, "key_mode": args.key_mode, "box_level": args.box_level,
             "max_length": args.max_length, "stride": args.stride, "epochs": args.epochs,
             "max_steps": args.max_steps, "learning_rate": args.learning_rate, "batch_size": args.batch_size,
-            "grad_accum": args.grad_accum, "seed": args.seed,
+            "grad_accum": args.grad_accum, "seed": args.seed, "fp16": args.fp16,
             "train_documents": len(train), "train_windows": len(train_windows),
             "max_train_docs": args.max_train_docs, "max_eval_docs": args.max_eval_docs,
         },
