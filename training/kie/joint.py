@@ -159,6 +159,19 @@ def _cord_row_to_funsd(
     return record
 
 
+def _cord_row_at(example: dict[str, Any], index: int, **kwargs: Any) -> dict[str, Any]:
+    """``_cord_row_to_funsd`` with the row number in every error, so a bad row can be found."""
+    try:
+        return _cord_row_to_funsd(example, **kwargs)
+    except CordFormatError as error:
+        raise CordFormatError(f"row {index}: {error}") from error
+    except KeyError as error:
+        raise KeyError(
+            f"row {index}: {error.args[0]}. Build label_names with cord_label_names_from_split(...,"
+            f" key_mode={kwargs['key_mode']!r}) over every split you convert"
+        ) from error
+
+
 def convert_cord_split(
     split: "Dataset",
     label_names: Sequence[str],
@@ -175,7 +188,8 @@ def convert_cord_split(
     ``Image()`` (e.g. parquet read without Hub metadata) is cast to one first.
     """
     converted = _with_decoded_images(split).map(
-        _cord_row_to_funsd,
+        _cord_row_at,
+        with_indices=True,
         fn_kwargs={
             "label_names": list(label_names),
             "check_image_size": check_image_size,
