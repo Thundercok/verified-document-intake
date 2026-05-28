@@ -26,7 +26,8 @@ export function validateVerifierRequest(body: unknown): VerifierRequestValidatio
   }
 
   if (typeof body.kind !== 'string' || !Object.hasOwn(VERIFIER_PAYLOAD_FIELDS, body.kind)) {
-    return { ok: false, error: 'Unknown or missing verifier kind' };
+    const kinds = Object.keys(VERIFIER_PAYLOAD_FIELDS).join(', ');
+    return { ok: false, error: `Unknown or missing verifier kind; use one of: ${kinds}` };
   }
 
   if (!isRecord(body.payload)) {
@@ -37,7 +38,7 @@ export function validateVerifierRequest(body: unknown): VerifierRequestValidatio
   const allowedFields: readonly string[] = VERIFIER_PAYLOAD_FIELDS[kind];
   for (const [field, value] of Object.entries(body.payload)) {
     if (!allowedFields.includes(field)) {
-      return { ok: false, error: `Unexpected payload field: ${field}` };
+      return { ok: false, error: `Unexpected payload field: ${field}; ${kind} takes ${allowedFields.join(', ')}` };
     }
     if (typeof value !== 'string') {
       return { ok: false, error: `Payload field "${field}" must be a string` };
