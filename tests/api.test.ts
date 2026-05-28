@@ -188,3 +188,10 @@ test('dataset search key folds case, diacritics, đ and spaces only', async () =
   assert.equal(searchKey('NÐ-CP'), searchKey('nđ-cp'));
   assert.notEqual(searchKey('420/2026'), searchKey('42/02026'));
 });
+
+test('verify API errors name the valid kinds and the fields of the kind', async () => {
+  const kind = await postVerify(JSON.stringify({ kind: 'invoice', payload: {} }));
+  assert.match((await kind.json()).error, /use one of: cccd, mst_amount, date_address, pdf_text/);
+  const field = await postVerify(JSON.stringify({ kind: 'cccd', payload: { cccd: '074092004812' } }));
+  assert.match((await field.json()).error, /cccd takes number, secondNumber, birthDate, sex, birthPlace, nameA, nameB/);
+});
