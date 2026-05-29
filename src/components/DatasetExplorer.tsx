@@ -157,7 +157,7 @@ export function DatasetExplorer({ overview }: { overview: DatasetOverview | null
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search doc ID, number (e.g. 420/2026/NĐ-CP), or date (e.g. 24/11/2026)..."
+              placeholder="Search doc ID, type (e.g. thông tư), number (e.g. 420/2026/NĐ-CP), or date (e.g. 24/11/2026)..."
               className="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:bg-white focus:border-slate-400"
             />
           </div>

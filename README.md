@@ -21,7 +21,7 @@ The server exposes a small JSON API for the workbench:
 
 - `GET /api/health` — process and dataset-load status.
 - `GET /api/overview` — corpus, audit, and coverage summaries.
-- `GET /api/dataset` — paginated corpus records. Optional query parameters: `q` (searches document ID, type, number and date; ignores case, diacritics and spaces; dates as `24/11/2026` or `2026-11-24`), `batch` (integer), `docType`, `source` (`all`, `scan`, `digital`), `gate` (`all`, `accepted`, `abstained`), `page` (from 1) and `limit` (10 to 100, default 25). An unknown parameter or a malformed value returns `400` with an `error` message.
+- `GET /api/dataset` — paginated corpus records. Optional query parameters: `q` (searches document ID, type code or name such as `thông tư`, number and date; ignores case, diacritics and spaces; dates as `24/11/2026` or `2026-11-24`), `batch` (integer), `docType` (a type code listed in `/api/overview` `dataset.docTypes`, such as `QĐ` or `TT`; another value returns `400` with the list), `source` (`all`, `scan`, `digital`), `gate` (`all`, `accepted`, `abstained`), `page` (from 1) and `limit` (10 to 100, default 25). An unknown parameter or a malformed value returns `400` with an `error` message.
 - `GET /api/benchmarks/ocr` — OCR benchmark metrics.
 - `POST /api/verify` — run one of the deterministic verifier groups. The Verification Workbench runs the same form code (`src/lib/verify/forms.ts`) in the browser, so the page and the API give the same verdicts.
 

@@ -102,6 +102,11 @@ export async function createApp(options: { mountFrontend?: boolean } = {}) {
       return;
     }
     const { q, batch, docType, source, gate, page, limit } = parsedQuery.value;
+    if (docType && docType !== 'all' && !cachedDocs.some((doc) => doc.doc_type === docType)) {
+      const known = [...new Set(cachedDocs.map((d) => d.doc_type))].sort().join(', ');
+      res.status(400).json({ error: `Query parameter "docType" must be all or one of ${known}, got "${docType}"` });
+      return;
+    }
 
     const filtered = cachedDocs.filter((doc) => {
       if (batch !== null && doc.batch !== batch) return false;
