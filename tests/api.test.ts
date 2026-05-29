@@ -195,3 +195,15 @@ test('verify API errors name the valid kinds and the fields of the kind', async 
   const field = await postVerify(JSON.stringify({ kind: 'cccd', payload: { cccd: '074092004812' } }));
   assert.match((await field.json()).error, /cccd takes number, secondNumber, birthDate, sex, birthPlace, nameA, nameB/);
 });
+
+test('dataset: document types by full name, and an unknown docType says which exist', async () => {
+  const count = async (query: string) => (await getJson(`/api/dataset?${query}`)).body.total as number;
+  const tt = await count('docType=TT');
+  assert.ok(tt > 0);
+  assert.equal(await count(`q=${encodeURIComponent('thông tư')}`) >= tt, true);
+  assert.equal(await count(`q=${encodeURIComponent('Quyết định')}`), await count(`q=${encodeURIComponent('quyet dinh')}`));
+  assert.equal(await count(`q=${encodeURIComponent('nghị định 420')}`), 1);
+  const unknown = await getJson(`/api/dataset?docType=${encodeURIComponent('qđ')}`);
+  assert.equal(unknown.status, 400);
+  assert.match(unknown.body.error, /docType" must be all or one of .*QĐ/);
+});

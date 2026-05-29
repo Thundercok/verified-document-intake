@@ -28,12 +28,29 @@ function normaliseDateQuery(query: string): string {
   return m ? `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}/${m[3]}` : query;
 }
 
+// Full names of the document-type codes, so "thông tư" or "quyết định" finds TT / QĐ documents.
+const DOC_TYPE_NAMES: Record<string, string> = {
+  QĐ: 'quyết định',
+  TT: 'thông tư',
+  TTLT: 'thông tư liên tịch',
+  VBHN: 'văn bản hợp nhất',
+  NQ: 'nghị quyết',
+  NĐ: 'nghị định',
+  TB: 'thông báo',
+  CĐ: 'công điện',
+  CT: 'chỉ thị',
+  BC: 'báo cáo',
+  KH: 'kế hoạch',
+  HD: 'hướng dẫn',
+};
+
 export function documentMatches(doc: VbcpDocument, query: string): boolean {
   const needle = searchKey(normaliseDateQuery(query));
   if (!needle) return true;
   const fields = [
     doc.doc_id,
     doc.doc_type,
+    DOC_TYPE_NAMES[doc.doc_type] ?? '',
     doc.label.number ?? '',
     doc.label.date ?? '',
     vietnameseDate(doc.label.date),
