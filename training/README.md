@@ -35,6 +35,10 @@ B-ANSWER, I-ANSWER`, `image`; 149/50 rows).
 
 ## Usage
 
+`kie` is a plain package folder, not an installed one, so run the snippets with
+`training/` on the import path: an interactive `python` started in `training/`,
+or `PYTHONPATH=training` (from the repo root) for a script saved elsewhere.
+
 ```python
 from datasets import concatenate_datasets, load_dataset
 from kie.joint import (
@@ -58,8 +62,13 @@ from kie.encode import make_window_mapper
 
 processor = LayoutLMv3Processor.from_pretrained("microsoft/layoutlmv3-base", apply_ocr=False)
 windows = train.map(make_window_mapper(processor, max_length=512, stride=128),
-                    batched=True, remove_columns=train.column_names)
+                    batched=True, batch_size=8, remove_columns=train.column_names)
 ```
+
+Keep `batch_size` small, as `kie.train` does (8). With the `datasets` default of
+1000 rows per batch, 200 CORD documents took peak memory from 3.9 to 6.9 GB in
+one map on 2026-12-16 (1.1 GB at 8, same time), and the full FUNSD+CORD train
+split was killed for running out of memory on a 16 GB machine.
 
 ### Long documents
 
@@ -83,7 +92,7 @@ per document.
 from kie.evaluate import entity_scores, word_predictions
 
 test = convert_cord_split(cord["test"], labels)
-test_windows = test.map(make_window_mapper(processor), batched=True,
+test_windows = test.map(make_window_mapper(processor), batched=True, batch_size=8,
                         remove_columns=test.column_names)
 pred_ids = logits.argmax(-1)  # model output for test_windows, one row per window
 per_word = word_predictions(test_windows["id"], test_windows["word_index"], pred_ids,
