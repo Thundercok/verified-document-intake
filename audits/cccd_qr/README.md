@@ -36,6 +36,8 @@ HYPOTHESIS until it is tested on real cards with consent.
 
 ## Reproduce
 
+> **The scripts named below are not on `main`.** They were left out when the TypeScript workbench was merged into this history (merge `cba186f`). Run them from the last commit that has them: `git worktree add ../vdi-scripts fd9e934 && cd ../vdi-scripts`.
+
 ```bash
 swiftc -O audits/cccd_qr/qr_tool.swift -o audits/cccd_qr/work/qr_tool
 uv run python audits/cccd_qr/run_qr.py --md audits/cccd_qr/RESULTS.md

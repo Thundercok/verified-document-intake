@@ -68,6 +68,8 @@ VietOCR Seq2Seq and Transformer models were run with the same local Tesseract li
 
 Reproduce against the downloaded CC0 subset and local candidate JSONL files with:
 
+> **The scripts named below are not on `main`.** They were left out when the TypeScript workbench was merged into this history (merge `cba186f`). Run them from the last commit that has them: `git worktree add ../vdi-scripts fd9e934 && cd ../vdi-scripts`.
+
 ```bash
 python audits/pii_fulltext/benchmark_public_vn.py \
   --dataset-dir /private/tmp/vn-ocr-documents-eval \

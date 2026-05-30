@@ -7,19 +7,21 @@
 
 Full tables are in [RESULTS.md](RESULTS.md). Regenerate them (about 40 s) with:
 
+> **The scripts named below are not on `main`.** They were left out when the TypeScript workbench was merged into this history (merge `cba186f`). Run them from the last commit that has them: `git worktree add ../vdi-scripts fd9e934 && cd ../vdi-scripts`.
+
 ```bash
 uv run python audits/verifier_eval/run.py --n 3000 --md audits/verifier_eval/RESULTS.md
 ```
 
 ## Setup
 
-- **Data.** [`document_intake.synth`](../../src/document_intake/synth/) generates synthetic people, invoice amounts and organisation tax codes. Each person's CCCD prefix is consistent with their sex, birth year and birth-registration province. Each person has one residence, written as a pre-2025 address and as a post-2025 address. No value is real.
+- **Data.** `document_intake.synth` generates synthetic people, invoice amounts and organisation tax codes. Each person's CCCD prefix is consistent with their sex, birth year and birth-registration province. Each person has one residence, written as a pre-2025 address and as a post-2025 address. No value is real.
 - **Clean pairs.** Each side is rendered the way a different document writes it:
   - names in capitals or title case, with either tone placement (Hòa/Hoà), sometimes NFD;
   - dates as dd/mm/yyyy, d/m/yyyy, "ngày … tháng … năm …" or fully in words;
   - addresses with full prefixes or abbreviated (P.5, Q.3, TP.HCM), in the same era or across the 2025 reform;
   - amounts in words with the accepted variants (nghìn/ngàn, linh/lẻ, mốt/một, tư/bốn, lăm/nhăm).
-- **Errors.** Each error is one OCR-like edit, applied by [`noise.py`](../../src/document_intake/synth/noise.py):
+- **Errors.** Each error is one OCR-like edit, applied by `src/document_intake/synth/noise.py`:
   - tone change, add or drop;
   - loss of the ă/â/ê/ô/ơ/ư/đ diacritic;
   - letter drop, syllable drop or merged words;

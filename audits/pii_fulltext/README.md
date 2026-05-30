@@ -31,6 +31,8 @@ All OCR and corrected text stays under ignored `data/private/` paths.
 
 For every-page cross-check and human correction:
 
+> **The scripts named below are not on `main`.** They were left out when the TypeScript workbench was merged into this history (merge `cba186f`). Run them from the last commit that has them: `git worktree add ../vdi-scripts fd9e934 && cd ../vdi-scripts`.
+
 ```bash
 audits/pii_fulltext/work/fulltext --dpi 200 --jobs 6 \
   < data/private/fulltext/jobs.tsv \

@@ -353,6 +353,8 @@ main and fresh batches did not change.
 
 ## Reproduce
 
+> **The scripts named below are not on `main`.** They were left out when the TypeScript workbench was merged into this history (merge `cba186f`). Run them from the last commit that has them: `git worktree add ../vdi-scripts fd9e934 && cd ../vdi-scripts`.
+
 ```bash
 uv run python audits/ocr_pilot/render.py --n 2000
 swiftc -O audits/ocr_pilot/vision_ocr.swift -o audits/ocr_pilot/work/vision_ocr

@@ -103,6 +103,8 @@ critical-field conflicts.
 
 The private v1 sample is created with source-document grouping and deduplication by:
 
+> **The scripts named below are not on `main`.** They were left out when the TypeScript workbench was merged into this history (merge `cba186f`). Run them from the last commit that has them: `git worktree add ../vdi-scripts fd9e934 && cd ../vdi-scripts`.
+
 ```bash
 python audits/pii_fulltext/make_vn_ocr_benchmark_sample.py
 python audits/pii_fulltext/render_vn_ocr_benchmark.py --dpi 200

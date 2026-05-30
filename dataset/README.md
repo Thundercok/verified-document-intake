@@ -8,8 +8,8 @@ into a typed template** after signing, near a red seal.
 This tier holds **metadata only**: source URLs with sha256, labels, page and seal flags, the reads of
 three OCR engines on the header, seal and authentication-block crops, and the decisions of the
 audited gates v3 to v8. The PDFs (3.5 GB, 53,068 pages) are fetched from the source with
-[`download.py`](download.py), which checks every file against its hash. No image is in this
-release.
+`download.py`, which checks every file against its hash (not on `main`; see
+[Rebuild and download](#rebuild-and-download)). No image is in this release.
 
 ## Read first: what is wrong or missing
 
@@ -91,7 +91,7 @@ release.
 - **The crops are defined by code, not shipped.**
   - The header is the top 30% of page 1 rendered at 300 dpi. The seal crop is a box around the
     largest red-ink blob of the last page.
-  - The exact code is in [`audits/real_scans/run_scans.py`](../audits/real_scans/run_scans.py). It
+  - The exact code is in `audits/real_scans/run_scans.py`, at commit `fd9e934` (not on `main`). It
     renders with macOS PDFKit, so another renderer will give slightly different pixels.
 
 ## Files (`vbcp-numdate/`)
@@ -163,6 +163,15 @@ batch that tested it ([PREREG.md](../audits/real_scans/PREREG.md)).
   not held-out results.
 
 ## Rebuild and download
+
+**`build.py` and `download.py` are not on `main`.** They were left out when the TypeScript
+workbench was merged into this history (merge `cba186f`). Check out the last commit that has them
+next to this tree and run the commands below from there:
+
+```bash
+git worktree add ../vdi-dataset fd9e934   # last commit with dataset/build.py and dataset/download.py
+cd ../vdi-dataset
+```
 
 ```bash
 uv run python dataset/build.py

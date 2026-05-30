@@ -61,6 +61,8 @@ Handwriting is reported as a measured limit.
 
 ## Reproduce
 
+> **The scripts named below are not on `main`.** They were left out when the TypeScript workbench was merged into this history (merge `cba186f`). Run them from the last commit that has them: `git worktree add ../vdi-scripts fd9e934 && cd ../vdi-scripts`.
+
 ```bash
 # images: data/private/cinnamon_dl/vn_handwritten_images/{labels.json,data/}; prose: data/private/henrybui_dl/test.parquet
 # extracted to data/private/real_hw/henrybui/{img/,labels.jsonl,paths.txt}; Cinnamon paths in data/private/real_hw/cinnamon/paths.txt
