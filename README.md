@@ -147,6 +147,8 @@ curl -X POST http://localhost:3000/api/verify \
 └── vite.config.ts           # Vite configuration
 ```
 
+Most audit READMEs give commands for Python and Swift scripts (`run_scans.py`, `screen.py`, `run.py`, `dataset/download.py`, …) that are **not on `main`**: they were left out when the workbench was merged into this history (merge `cba186f`). They are at commit `fd9e934`; each README says so where its commands start. `audits/real_scans/rescore.py` and `acceptor.py` are on `main`.
+
 ## Research status and limitations
 
 The research record is intentionally not presented as a clean success story. The real-scan evaluations include both successful and failed certification attempts, coverage shortfalls, shared OCR errors, ground-truth/listing disagreements, and reproducibility limitations.

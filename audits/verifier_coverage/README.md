@@ -10,6 +10,8 @@
 | combined (strong, or ≥2 distinct partial/medium) | 14.2% | 23.3% | NO-GO |
 | liberal (any non-weak) | 57.1% | 69.9% | GO (overstated) |
 
+> **The scripts named below are not on `main`.** They were left out when the TypeScript workbench was merged into this history (merge `cba186f`). Run them from the last commit that has them: `git worktree add ../vdi-scripts fd9e934 && cd ../vdi-scripts`.
+
 Full tables: [RESULTS.md](RESULTS.md). Regenerate with `python3 audits/verifier_coverage/audit.py --md audits/verifier_coverage/RESULTS.md`.
 
 ## What the numbers say
