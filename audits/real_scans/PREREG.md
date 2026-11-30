@@ -607,3 +607,74 @@ that built v11; it sees an image and nothing else: no engine read, no listing va
    errors; accepts by where (page1, fuzzy, auth, passed) with their errors; removals by rules B and
    G; scans versus PDFs; VBHN, National Assembly documents, Standing Committee resolutions, the
    rest; errors against the listing as published; reader errors in the spot check.
+
+## Twelfth batch (v12) (written 2026-12-01, before downloading it)
+
+v11 on batch 11: 399 of 500 accepted (79.8%, bar met), 1 wrong against the page, upper bound 1.2%,
+certificate p = 0.091, certified with a margin of 11 accepts. The error (id 203): the page prints
+"11/2024/TT-BGDĐT"; Vision and Qwen both read "BGDDT", so `merge9` had no second spelling to choose,
+and rule G passed it because it compares the leading number only. Gemma read "BGDĐT".
+
+v12 (`apply_h`, `third_reader.dstroke_ok`, `lexicon_d_ok`) is v11 with one rule, H, that only removes
+accepts, run after rules B and G:
+- **H1.** A page-1 accept (where ≠ "auth") is dropped when Gemma's read of `num.png`, after the first
+  "/", equals the accept's once Đ is folded to D, and has Đ where the accept has D.
+- **H2.** Any accept is dropped when one of its segments (split at "/" and "-") is not in
+  `issuer_codes9.txt` but becomes a code there when one D is written Đ ("BGDDT" → "BGDĐT").
+And one input check (`gemma_missing`): `run_scans.py` stops before rule G when a page-1 accept with a
+crop has no Gemma read, instead of letting G turn the gap into a veto (batch 11's first scoring).
+
+In-sample (batches 1–11, 4,726 documents; truth = listing except `adjudication.json`). H was written
+after seeing id 203, so catching it is by construction and is not evidence; the cost is the evidence.
+Every batch was rescored on 2026-11-30 with the inputs on disk:
+
+| batch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | all |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| v11 accepted | 86.5% | 87.6% | 80.3% | 81.4% | 68.4% | 65.8% | 74.0% | 67.8% | 76.4% | 76.6% | 79.8% | 3,560 |
+| v12 accepted | 86.5% | 87.6% | 80.3% | 81.4% | 68.4% | 65.8% | 74.0% | 67.8% | 76.4% | 76.6% | 79.6% | 3,559 |
+
+- Wrong against the page: v11 1, v12 0. Removed by H: 1 (id 203, wrong); H1 alone and H2 alone each
+  remove it and nothing else. Correct accepts lost: 0 of 3,559.
+- Gemma's tail against the accept's, accepts not from the block: equal 3,297; Gemma drops a stroke the accept has
+  19 (all correct accepts, H1 keeps them); Gemma adds a stroke 1 (id 203); other differences 186 (H1
+  cannot align them and keeps them); no tail 4.
+- **The v11 in-sample table above does not reproduce v11's own pre-registration for batches 3–8**
+  (80.6 / 85.2 / 70.0 / 66.2 / 78.4 / 72.6% there; 76 accepts fewer here). The script that produced it
+  read the last-page and block reads of batches 1–8 from a session scratchpad that has since been
+  cleared; PREREG v11 said they were merged into each batch's `qwen_passed.jsonl`, which is true only
+  for batches 9–10. Batches 2–6 have no `qwen_auth7.jsonl` either. H2 applies to block accepts, so its
+  cost on those 76 is unmeasured. Batch 11 (out of sample) has every input and is unaffected.
+- **Coverage risk, stated before the run:** H costs nothing in-sample, so v12's coverage is v11's.
+  Out of sample, coverage has gone 62.6% → 72.4% → 64.8% → 79.8% over batches 8–11; this batch comes
+  from older listing entries (2023-12 to 2024-07), whose mix is unknown. Seen in batch 11's rejections,
+  post hoc: all 22 rejected VBHN have no page-1 date; 13 are scans, where v12 does not look for the
+  block, and 7 PDFs title the block "XÁC NHẬN VĂN BẢN HỢP NHẤT" or "XÁC THỰC HỢP NHẤT VĂN BẢN", which
+  `AUTH7_RE` does not match (8 such documents in batches 1–11, 6 of them one Bộ GTVT cluster). Neither
+  is changed in v12.
+- **Error risk:** H removes the one shared misread seen in batch 11 and no other kind. A misread both
+  engines and Gemma share (batch 7's "2645") still passes; one such error needs ≥ 388 accepts.
+
+v12 is frozen as of the commit that adds this section: `run_scans.py`, `third_reader.py`,
+`vision_boxes.swift`, `issuer_codes9.txt`, `passed_prompt.txt`, `header_prompt.txt`, `vlm_ocr.py`,
+Qwen3.5-4B (MLX 4-bit) at 1240 px, and `gemma4:e4b` as served by the local ollama (model id
+eb2177adf764). Only input paths may change.
+
+**Data.** Batch 11's listing (`data/private/vbcp11/docs.json`, fetched for batch 11) from index 537
+on, in listing order: the 704 entries `dl_list.tsv` kept (first PDF at most 5 MB, numbers not in
+batches 1–10), without numbers already in batch 11, until 500 PDFs are downloaded
+(`data/private/vbcp12`). Qwen reads every `head_small.png`, every `auth7_small.png` and the
+`plast_small.png` of every document `--passed-paths` lists; Gemma reads the `num.png` of every
+document `--gemma-paths11` lists. `run_scans.py` refuses to score if a Gemma read is missing.
+
+**Truth: the page, read blind, with no person involved.** As batch 11. All reads are by the agent
+that built v12; it sees an image and nothing else.
+- Every v11 or v9 accept that disagrees with the listing (`--to-adjudicate11`; v12's accepts are a
+  subset of v11's) is read from the image the accept came from and written to `adjudication.json`.
+  If the image cannot be read with certainty, the listing stands.
+- Spot check (`--spot12`): every v12 accept from the block, the last page or a damaged date line that
+  agrees with the listing, and 100 v12 accepts from page 1 that agree with it, drawn by
+  `random.Random(20261204).sample`; read and checked as batch 11, with the same negative control.
+
+**Bars (unchanged).** Primary: v12. GO if the Clopper-Pearson 95% upper bound on wrong accepts is
+≤ 3%, KILL if > 5%. Certificate at α = 1%, δ = 0.1, with at least 230 accepts. Coverage bar 70%, with
+its Wilson interval. v11 is reported alongside (`--confirm12`). Batches are never pooled.

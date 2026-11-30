@@ -687,6 +687,44 @@ def read_v11(
     return None, d, ""
 
 
+# --- v12 (written 2026-11-30 after the eleventh batch; developed on batches 1-11, 4,726 documents) ---
+# v11 was certified on batch 11 with one error: "11/2024/TT-BGDĐT" output as "TT-BGDDT". Vision and Qwen
+# both dropped the stroke, so merge9 had nothing to choose between, and the number line is printed, so
+# rule G (leading digits only) passed it. Gemma read "BGDĐT". Rule H removes accepts only:
+# H1. A page-1 accept (where != "auth") is dropped when Gemma's read of num.png, after the first "/",
+#     equals the accept's with Đ folded to D and has Đ where the accept has D (third_reader.dstroke_ok).
+# H2. Any accept is dropped when one of its segments (split at "/" and "-") is not a known code
+#     (issuer_codes9.txt) but becomes one when a single D is written Đ ("BGDDT" -> "BGDĐT").
+# Rules B and G run first, as in v11; H runs on what G keeps.
+def lexicon_d_ok(num: str) -> bool:
+    """Rule H2: False when a segment is unknown but one D away from a known code with Đ."""
+    for s in re.split(r"[/-]", num):
+        if s not in CODES9 and any(s[:i] + "Đ" + s[i + 1 :] in CODES9 for i, ch in enumerate(s) if ch == "D"):
+            return False
+    return True
+
+
+def apply_h(where: str, num: str, gemma_text: str | None) -> bool:
+    """Rule H: True when a v11 accept (after rules B and G) survives both Đ checks."""
+    from third_reader import dstroke_ok
+
+    return lexicon_d_ok(num) and (where == "auth" or dstroke_ok(num, gemma_text))
+
+
+def gemma_missing(rows: list[dict]) -> list[int]:
+    """Ids whose page-1 read needs Gemma (rule G) and has a crop but no Gemma read.
+
+    Run after rule B and before rule G: rule G turns a missing read into a veto, and batch 11's first
+    scoring lost 40 v11 reads that way before a guard written after G caught it."""
+    return [
+        x["id"]
+        for x in rows
+        if x["v10"]["crop"]
+        and not x["v10"]["gemma_read"]
+        and any(x[k]["num"] and x[k]["where"] != "auth" for k in ("v10", "v11"))
+    ]
+
+
 def seal_box(rgb: np.ndarray) -> tuple[int, int, int, int] | None:
     """Bounding box of the largest blob of red ink, grown to take in the signer's title."""
     red = red_mask(rgb[::4, ::4])
@@ -818,6 +856,8 @@ def main() -> None:
     ap.add_argument("--confirm11", action="store_true", help="add the eleventh-batch (v11) verdicts of PREREG.md")
     ap.add_argument("--to-adjudicate11", action="store_true", help="v11 or v9 accepts that differ from the listing")
     ap.add_argument("--spot11", action="store_true", help="the v11-accepted ids to read blind (PREREG)")
+    ap.add_argument("--confirm12", action="store_true", help="add the twelfth-batch (v12) verdicts of PREREG.md")
+    ap.add_argument("--spot12", action="store_true", help="the v12-accepted ids to read blind (PREREG)")
     args = ap.parse_args()
     listing = json.loads((PRIV / "docs.json").read_text(encoding="utf-8"))
     ids = sorted(int(p.stem) for p in (PRIV / "pdf").glob("*.pdf"))
@@ -1053,11 +1093,22 @@ def main() -> None:
     for x in rows:
         if x["id"] in dropped11:
             x["v11"].update(num=None, register=True, register_num=x["v11"]["num"])
+    no_g = gemma_missing(rows)  # v12 (d): inputs are checked before rule G can turn a gap into a veto
+    if no_g and not (args.gemma_paths or args.gemma_paths11):
+        raise SystemExit(
+            f"no Gemma read for {len(no_g)} page-1 accepts with a crop (first: {no_g[:5]}); "
+            "list them with --gemma-paths11 and run third_reader.py read first"
+        )
     for x in rows:  # rule G, after rule B
         for k in ("v10", "v11"):
             v = x[k]
             if v["num"] and not apply_g(v["where"], v["num"], v["crop"], v["gemma"]):
                 v.update(num=None, veto=True, veto_num=v["num"])
+    for x in rows:  # v12: rule H on what rules B and G kept of v11
+        v = {**x["v11"], "dveto": False}
+        if v["num"] and not apply_h(v["where"], v["num"], v["gemma"]):
+            v.update(num=None, dveto=True, dveto_num=v["num"])
+        x["v12"] = v
     (PRIV / "scan_rows.json").write_text(
         json.dumps(
             [{**{k if isinstance(k, str) else "_".join(k): v for k, v in x.items()}} for x in rows],
@@ -1156,6 +1207,14 @@ def main() -> None:
         pick = rest + random.Random(SPOT_SEED11).sample(page1, min(SPOT_N, len(page1)))
         print(" ".join(f"{i}:{where[i]}" for i in pick))
         return
+    if args.spot12:  # PREREG "Twelfth batch": as --spot11, on v12's accepts, with a new seed
+        agree = sorted(x["id"] for x in rows if x["v12"]["num"] and x["v12"]["ok_listing"])
+        where = {x["id"]: x["v12"]["where"] for x in rows}
+        rest = [i for i in agree if where[i] in ("auth", "passed", "fuzzy")]
+        page1 = [i for i in agree if where[i] == "page1"]
+        pick = rest + random.Random(SPOT_SEED12).sample(page1, min(SPOT_N, len(page1)))
+        print(" ".join(f"{i}:{where[i]}" for i in pick))
+        return
     text = report(rows) + (confirm(rows) if args.confirm else []) + (confirm3(rows) if args.confirm3 else [])
     text += confirm4(rows) if args.confirm4 else []
     text += confirm5(rows) if args.confirm5 else []
@@ -1165,6 +1224,7 @@ def main() -> None:
     text += confirm9(rows) if args.confirm9 else []
     text += confirm10(rows) if args.confirm10 else []
     text += confirm11(rows) if args.confirm11 else []
+    text += confirm12(rows) if args.confirm12 else []
     print("\n".join(text))
     if args.md:
         Path(args.md).write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1290,6 +1350,7 @@ SPOT_SEED8 = 20261130
 SPOT_SEED9 = 20261201
 SPOT_SEED10 = 20261202
 SPOT_SEED11 = 20261203
+SPOT_SEED12 = 20261204
 
 
 def confirm5(rows: list[dict]) -> list[str]:
@@ -1761,6 +1822,76 @@ def confirm11(rows: list[dict]) -> list[str]:
     out.append(
         f"- Against the listing as published: {sum(not x['v11']['ok_listing'] for x in acc)} wrong of {len(acc)}; "
         f"{sum(x['v11']['adjudicated'] for x in acc)} accepted documents were adjudicated."
+    )
+    return out
+
+
+def confirm12(rows: list[dict]) -> list[str]:
+    """Verdicts of PREREG.md, "Twelfth batch (v12)", on this batch alone. Gemma's reads were checked
+    before rule G (gemma_missing, in main)."""
+    missing = [x["id"] for x in rows if not x["v3"]["qwen"]]
+    missing += [x["id"] for x in rows if x["v9"]["auth"] and not x["v9"]["auth_qwen"]]
+    missing += [x["id"] for x in rows if x["v11"]["passed"] and not x["v11"]["passed_qwen"]]
+    if missing:
+        raise SystemExit(f"no Qwen read for {len(missing)} crops (first: {missing[:5]}); run vlm_ocr.py first")
+    spot = PRIV / "spot_check.json"
+    if not spot.exists():
+        raise SystemExit("no spot_check.json: the blind spot check is part of the truth (PREREG)")
+    n_spot = sum(1 for k in json.loads(spot.read_text(encoding="utf-8")) if not k.startswith("_"))
+    n = len(rows)
+    out = ["", "## 16. Twelfth batch: pre-registered verdicts for v12", ""]
+    out += [
+        'PREREG.md, "Twelfth batch (v12)": v12 frozen at the commit that added that section, documents',
+        "not seen before. Truth is the page: the listing, except where a reader who saw only the page image",
+        "corrected it (`adjudication.json`): every accepted document that disagrees with the listing, and",
+        f"the hidden errors found by a blind read of {n_spot} accepted documents that agree with it.",
+        "",
+    ]
+    for name, key in (("Primary, v12", "v12"), ("Report only, v11", "v11")):
+        a = [x[key] for x in rows if x[key]["num"]]
+        w = sum(not x["ok_page"] for x in a)
+        ub = cp_upper(w, len(a)) if a else 1.0
+        p = binom_cdf(w, len(a), ALPHA) if a else 1.0
+        verdict = "GO" if ub <= 0.03 else (f"KILL {key}" if ub > 0.05 else "ITERATE")
+        cert = len(a) >= 230 and p <= DELTA
+        cov = len(a) / n
+        lo, hi = wilson(len(a), n)
+        out.append(
+            f"- {name}: {len(a)} of {n} accepted ({pct(cov)}, Wilson 95% {pct(lo)}–{pct(hi)}, bar 70% → "
+            f"{'met' if cov >= 0.7 else 'missed'}), {w} wrong against the page, 95% upper bound {pct(ub)} → "
+            f"**{verdict}**; certificate at α = {pct(ALPHA)}, δ = {DELTA}: p = {p:.3f} → "
+            f"**{'certified' if cert else 'not certified'}**."
+        )
+    acc = [x for x in rows if x["v12"]["num"]]
+    for lab, g in (
+        ("scans", [x for x in rows if x["scan"]]),
+        ("PDFs with a text layer", [x for x in rows if not x["scan"]]),
+        ("VBHN (listing)", [x for x in rows if x["kind"] == "VBHN"]),
+        ("everything else (listing)", [x for x in rows if x["kind"] != "VBHN"]),
+    ):
+        ga = [x for x in g if x["v12"]["num"]]
+        out.append(
+            f"- v12 on {lab}: {len(ga)} of {len(g)} accepted ({pct(len(ga) / len(g)) if g else '—'}), "
+            f"{sum(not x['v12']['ok_page'] for x in ga)} wrong against the page."
+        )
+    for lab, where in (
+        ("page 1", "page1"),
+        ("a damaged date line", "fuzzy"),
+        ("the block", "auth"),
+        ("the last page", "passed"),
+    ):
+        g = [x for x in acc if x["v12"]["where"] == where]
+        out.append(
+            f"- Accepted from {lab}: {len(g)}, {sum(not x['v12']['ok_page'] for x in g)} wrong against the page."
+        )
+    for lab, key in (("rule H", "dveto"), ("rule G", "veto"), ("rule B", "register")):
+        g = [x for x in rows if x["v12"].get(key)]
+        out.append(
+            f"- Removed by {lab}: {len(g)}, of which {sum(not x['v12']['ok_page'] for x in g)} wrong (scored on the read before removal)."
+        )
+    out.append(
+        f"- Against the listing as published: {sum(not x['v12']['ok_listing'] for x in acc)} wrong of {len(acc)}; "
+        f"{sum(x['v12']['adjudicated'] for x in acc)} accepted documents were adjudicated."
     )
     return out
 
