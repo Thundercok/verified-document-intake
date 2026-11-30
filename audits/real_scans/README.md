@@ -342,6 +342,24 @@ ground truth.
     1, but the signer title under the seal is read less often after it (48 → 44 of 56): §2 KILL,
     as on batch 10 (83 → 80 of 97).
 
+18. **v12 pre-registered: a Đ check from Gemma's letters and the issuer list; in-sample only, and
+    v11's own in-sample table does not reproduce.** (2026-12-01; PREREG.md, "Twelfth batch".) Rule H
+    drops an accept when Gemma writes Đ where the accept has D (H1), or when one D away from a known
+    issuer code (H2). On batches 1–11, rescored with the inputs on disk, H removes 1 accept, id 203,
+    and 0 of 3,559 correct ones; it was written for id 203, so that catch is not evidence. Gemma
+    drops a stroke the accept has 19 times and added one only at id 203. `run_scans.py` now stops
+    before rule G when a page-1 accept with a crop has no Gemma read (`gemma_missing`), so batch
+    11's first-scoring fault cannot recur silently.
+    **The rescore does not reproduce PREREG v11's in-sample table for batches 3–8**: 76 accepts
+    fewer (batch 4: 81.4% vs 85.2%, batch 8: 67.8% vs 72.6%). That script read the last-page and
+    block reads of batches 1–8 from a session scratchpad that is gone; PREREG v11 says they were
+    merged into each batch's `qwen_passed.jsonl`, which holds only for batches 9–10, and batches
+    2–6 have no `qwen_auth7.jsonl`. The out-of-sample results (batches 9–11) are unaffected.
+    Batch 11's 22 rejected VBHN, post hoc: every one has no page-1 date. 13 are scans, where the
+    block is never looked for; 7 are PDFs whose block is titled "XÁC NHẬN VĂN BẢN HỢP NHẤT" (6, one
+    Bộ GTVT cluster) or "XÁC THỰC HỢP NHẤT VĂN BẢN" (1), which `AUTH7_RE` misses (8 in batches
+    1–11); 2 had the block and were rejected. Neither is changed in v12.
+
 **What this means for the plan.** Printed administrative documents are within reach of Apple
 Vision, but their key fields carry handwriting or an overlay, and Vision's misreads there are
 plausible numbers. The design that holds up is the one the verifier already assumes: compare

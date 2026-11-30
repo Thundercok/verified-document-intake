@@ -37,6 +37,7 @@ LEAD_RE = re.compile(r"\d(?:[\d \-]*\d)?")
 # Gemma's spellings of handwritten digits, seen in its reads of batches 1-9 (in-sample): a crossed 7
 # as "†", "‡" or "T", an open 4 as "H", a 9 as "g". Folded only before the first "/".
 DIGIT_FOLD = str.maketrans({"†": "7", "‡": "7", "T": "7", "H": "4", "g": "9"})
+FOLD = str.maketrans("ĐÐđ", "DDd")
 
 
 def numline_box(obs: list[dict]) -> tuple[float, float, float, float] | None:
@@ -71,6 +72,23 @@ def third_ok(number: str, gemma_text: str | None) -> bool:
     g = lead_number(gemma_text)
     head = number.split("/")[0]
     return g is not None and head.isdigit() and int(head) == g
+
+
+def tail(text: str | None) -> str | None:
+    """Everything after the first "/" of Gemma's read, "Số" and spaces dropped; None without a "/"."""
+    t = SO_RE.sub(" ", " " + unicodedata.normalize("NFC", text or "")).replace(" ", "")
+    return t.split("/", 1)[1] if "/" in t else None
+
+
+def dstroke_ok(number: str, gemma_text: str | None) -> bool:
+    """v12, rule H1: False when Gemma writes Đ where the accepted number has D, and nothing else differs.
+
+    Batch 11, id 203: Vision and Qwen both read "11/2024/TT-BGDDT"; Gemma read "11/2024/TT-BGDĐT".
+    In batches 1-11 Gemma dropped a stroke the accept had 19 times and never added one (in-sample)."""
+    g, a = tail(gemma_text), number.split("/", 1)[1] if "/" in number else None
+    if g is None or a is None or len(g) != len(a) or g.translate(FOLD) != a.translate(FOLD):
+        return True
+    return not any(x == "D" and y == "Đ" for x, y in zip(a, g, strict=True))
 
 
 def crop() -> None:
