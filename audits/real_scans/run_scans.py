@@ -725,6 +725,66 @@ def gemma_missing(rows: list[dict]) -> list[int]:
     ]
 
 
+# --- v13 (written 2026-12-01 after the twelfth batch; developed on batches 1-12, 5,226 documents) ---
+# v12 missed the certificate on batch 12 by one accept, with one error (id 1042): a handwritten
+# "337/QĐ-BTC" read as 357 by Vision, Qwen and Gemma alike. Another reader of the same pixels would see
+# the same closed loop. Page 2 names the document again: "Kèm theo Quyết định số 337/QĐ-BTC ngày 27
+# tháng 02 năm 2024". Rule R reads such mentions from the full text of pages 2 to last (text layer,
+# or Apple Vision where the layer is missing: audits/pii_fulltext/fulltext.swift) and removes accepts
+# only:
+# R. Dropped when a mention "số N/<tail> ngày d tháng m năm y" on pages 2 to last has the accept's tail
+#    (Đ folded to D) and date, and no such mention has the accept's leading number.
+# The date must follow the number: a mention with no number ("số /QĐ-BTP") or no date is ignored, as is
+# one with another tail or date (an amended or cited document). The "/" may be missing, as long as the
+# tail then starts with a letter: Vision read 1042's line as "ơ:Ouyết định số 337QĐ-BTC ngày 27 …",
+# losing both "(Kèm theo" and the slash, so a first version that required them missed the very error
+# it was written for. R runs after rule H, on v12's accepts. A date arm (same number, another date) was
+# tried and left out: on batches 1-8 it removed 4 correct accepts and no wrong read of any version.
+SELF13_RE = re.compile(
+    r"\bs[ốôóo]\s*[:.]?\s*(\d{1,5})\s*(?:/\s*|(?=[A-ZĐÐ]))([A-ZĐÐ0-9][0-9A-Za-zĐđÐ/\-\.]{1,40}?)"
+    r"[\s,;()]{0,4}ng[àa]y\s*(\d{1,2})\s*(?:th[áa]ng|/|-)\s*(\d{1,2})\s*(?:n[ăa]m|/|-)\s*(\d{4})"
+)
+
+
+def fold13(tail: str) -> str:
+    """A number's tail for comparison: upper case, Đ as D, letters, digits and "/" only."""
+    s = unicodedata.normalize("NFC", tail).replace("Ð", "Đ").replace("đ", "Đ").upper().replace("Đ", "D")
+    return re.sub(r"[^A-Z0-9/]", "", s).rstrip("/")
+
+
+def mentions13(pages: list[dict]) -> list[tuple[int, str, tuple[int, int, int]]]:
+    """(leading number, folded tail, date) of every dated "số N/<tail> ngày …" mention on pages 2 to last."""
+    out = []
+    for p in pages:
+        if p["page"] < 2:
+            continue
+        for m in SELF13_RE.finditer(unicodedata.normalize("NFC", p["text"])):
+            out.append((int(m.group(1)), fold13(m.group(2)), tuple(int(g) for g in m.group(3, 4, 5))))
+    return out  # type: ignore[return-value]
+
+
+def apply_r(num: str, d: tuple | list, ms: list[tuple[int, str, tuple]]) -> bool:
+    """Rule R: True when the accept survives its self-mentions."""
+    lead, tail = int(num.split("/")[0]), fold13(num.split("/", 1)[1])
+    same = [m for m in ms if m[1] == tail and m[2] == tuple(d)]
+    return not same or any(m[0] == lead for m in same)
+
+
+def load_fulltext() -> dict[int, list[dict]]:
+    """<VBCP_DIR>/fulltext.jsonl (fulltext.swift output; doc_id "1042" or "vbcp12-1042") by document id."""
+    path, out = PRIV / "fulltext.jsonl", {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            p = json.loads(line)
+            out.setdefault(int(str(p["doc_id"]).split("-")[-1]), []).append(p)
+    return out
+
+
+def fulltext_missing(rows: list[dict], ft: dict[int, list[dict]]) -> list[int]:
+    """Ids of v12 accepts with more than one page and no full text: rule R would pass them unread."""
+    return [x["id"] for x in rows if x["v12"]["num"] and (x["r"].get("pages") or 0) > 1 and x["id"] not in ft]
+
+
 def seal_box(rgb: np.ndarray) -> tuple[int, int, int, int] | None:
     """Bounding box of the largest blob of red ink, grown to take in the signer's title."""
     red = red_mask(rgb[::4, ::4])
@@ -858,6 +918,11 @@ def main() -> None:
     ap.add_argument("--spot11", action="store_true", help="the v11-accepted ids to read blind (PREREG)")
     ap.add_argument("--confirm12", action="store_true", help="add the twelfth-batch (v12) verdicts of PREREG.md")
     ap.add_argument("--spot12", action="store_true", help="the v12-accepted ids to read blind (PREREG)")
+    ap.add_argument("--confirm13", action="store_true", help="add the thirteenth-batch (v13) verdicts of PREREG.md")
+    ap.add_argument("--spot13", action="store_true", help="the v13-accepted ids to read blind (PREREG)")
+    ap.add_argument(
+        "--fulltext-paths13", action="store_true", help="v13: fulltext.swift jobs for multi-page v12 accepts"
+    )
     args = ap.parse_args()
     listing = json.loads((PRIV / "docs.json").read_text(encoding="utf-8"))
     ids = sorted(int(p.stem) for p in (PRIV / "pdf").glob("*.pdf"))
@@ -1109,6 +1174,18 @@ def main() -> None:
         if v["num"] and not apply_h(v["where"], v["num"], v["gemma"]):
             v.update(num=None, dveto=True, dveto_num=v["num"])
         x["v12"] = v
+    ft = load_fulltext()  # v13: rule R on what rule H kept
+    no_ft = fulltext_missing(rows, ft)
+    if no_ft and (args.confirm13 or args.spot13):
+        raise SystemExit(
+            f"no full text for {len(no_ft)} multi-page v12 accepts (first: {no_ft[:5]}); "
+            "list them with --fulltext-paths13 and run fulltext.swift into <VBCP_DIR>/fulltext.jsonl first"
+        )
+    for x in rows:
+        v = {**x["v12"], "rveto": False, "fulltext": x["id"] in ft}
+        if v["num"] and not apply_r(v["num"], v["date"], mentions13(ft.get(x["id"], []))):
+            v.update(num=None, rveto=True, rveto_num=v["num"])
+        x["v13"] = v
     (PRIV / "scan_rows.json").write_text(
         json.dumps(
             [{**{k if isinstance(k, str) else "_".join(k): v for k, v in x.items()}} for x in rows],
@@ -1215,6 +1292,20 @@ def main() -> None:
         pick = rest + random.Random(SPOT_SEED12).sample(page1, min(SPOT_N, len(page1)))
         print(" ".join(f"{i}:{where[i]}" for i in pick))
         return
+    if args.fulltext_paths13:  # PREREG "Thirteenth batch": every page of every multi-page v12 accept
+        for x in rows:
+            if x["v12"]["num"] and (x["r"].get("pages") or 0) > 1:
+                pdf = PRIV / "pdf" / f"{x['id']:03d}.pdf"
+                print(f"{x['id']}\t{pdf}")
+        return
+    if args.spot13:  # PREREG "Thirteenth batch": as --spot12, on v13's accepts, with a new seed
+        agree = sorted(x["id"] for x in rows if x["v13"]["num"] and x["v13"]["ok_listing"])
+        where = {x["id"]: x["v13"]["where"] for x in rows}
+        rest = [i for i in agree if where[i] in ("auth", "passed", "fuzzy")]
+        page1 = [i for i in agree if where[i] == "page1"]
+        pick = rest + random.Random(SPOT_SEED13).sample(page1, min(SPOT_N, len(page1)))
+        print(" ".join(f"{i}:{where[i]}" for i in pick))
+        return
     text = report(rows) + (confirm(rows) if args.confirm else []) + (confirm3(rows) if args.confirm3 else [])
     text += confirm4(rows) if args.confirm4 else []
     text += confirm5(rows) if args.confirm5 else []
@@ -1225,6 +1316,7 @@ def main() -> None:
     text += confirm10(rows) if args.confirm10 else []
     text += confirm11(rows) if args.confirm11 else []
     text += confirm12(rows) if args.confirm12 else []
+    text += confirm13(rows) if args.confirm13 else []
     print("\n".join(text))
     if args.md:
         Path(args.md).write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1351,6 +1443,7 @@ SPOT_SEED9 = 20261201
 SPOT_SEED10 = 20261202
 SPOT_SEED11 = 20261203
 SPOT_SEED12 = 20261204
+SPOT_SEED13 = 20261205
 
 
 def confirm5(rows: list[dict]) -> list[str]:
@@ -1892,6 +1985,79 @@ def confirm12(rows: list[dict]) -> list[str]:
     out.append(
         f"- Against the listing as published: {sum(not x['v12']['ok_listing'] for x in acc)} wrong of {len(acc)}; "
         f"{sum(x['v12']['adjudicated'] for x in acc)} accepted documents were adjudicated."
+    )
+    return out
+
+
+def confirm13(rows: list[dict]) -> list[str]:
+    """Verdicts of PREREG.md, "Thirteenth batch (v13)", on this batch alone. Gemma's reads and the full
+    text were checked before rules G and R (gemma_missing, fulltext_missing, in main)."""
+    missing = [x["id"] for x in rows if not x["v3"]["qwen"]]
+    missing += [x["id"] for x in rows if x["v9"]["auth"] and not x["v9"]["auth_qwen"]]
+    missing += [x["id"] for x in rows if x["v11"]["passed"] and not x["v11"]["passed_qwen"]]
+    if missing:
+        raise SystemExit(f"no Qwen read for {len(missing)} crops (first: {missing[:5]}); run vlm_ocr.py first")
+    spot = PRIV / "spot_check.json"
+    if not spot.exists():
+        raise SystemExit("no spot_check.json: the blind spot check is part of the truth (PREREG)")
+    n_spot = sum(1 for k in json.loads(spot.read_text(encoding="utf-8")) if not k.startswith("_"))
+    n = len(rows)
+    out = ["", "## 17. Thirteenth batch: pre-registered verdicts for v13", ""]
+    out += [
+        'PREREG.md, "Thirteenth batch (v13)": v13 frozen at the commit that added that section, documents',
+        "not seen before. Truth is the page: the listing, except where a reader who saw only the page image",
+        "corrected it (`adjudication.json`): every accepted document that disagrees with the listing, and",
+        f"the hidden errors found by a blind read of {n_spot} accepted documents that agree with it.",
+        "",
+    ]
+    for name, key in (("Primary, v13", "v13"), ("Report only, v12", "v12"), ("Report only, v11", "v11")):
+        a = [x[key] for x in rows if x[key]["num"]]
+        w = sum(not x["ok_page"] for x in a)
+        ub = cp_upper(w, len(a)) if a else 1.0
+        p = binom_cdf(w, len(a), ALPHA) if a else 1.0
+        verdict = "GO" if ub <= 0.03 else (f"KILL {key}" if ub > 0.05 else "ITERATE")
+        cert = len(a) >= 230 and p <= DELTA
+        cov = len(a) / n
+        lo, hi = wilson(len(a), n)
+        out.append(
+            f"- {name}: {len(a)} of {n} accepted ({pct(cov)}, Wilson 95% {pct(lo)}–{pct(hi)}, bar 70% → "
+            f"{'met' if cov >= 0.7 else 'missed'}), {w} wrong against the page, 95% upper bound {pct(ub)} → "
+            f"**{verdict}**; certificate at α = {pct(ALPHA)}, δ = {DELTA}: p = {p:.3f} → "
+            f"**{'certified' if cert else 'not certified'}**."
+        )
+    acc = [x for x in rows if x["v13"]["num"]]
+    for lab, g in (
+        ("scans", [x for x in rows if x["scan"]]),
+        ("PDFs with a text layer", [x for x in rows if not x["scan"]]),
+        ("VBHN (listing)", [x for x in rows if x["kind"] == "VBHN"]),
+        ("everything else (listing)", [x for x in rows if x["kind"] != "VBHN"]),
+    ):
+        ga = [x for x in g if x["v13"]["num"]]
+        out.append(
+            f"- v13 on {lab}: {len(ga)} of {len(g)} accepted ({pct(len(ga) / len(g)) if g else '—'}), "
+            f"{sum(not x['v13']['ok_page'] for x in ga)} wrong against the page."
+        )
+    for lab, where in (("page 1", "page1"), ("a damaged date line", "fuzzy"), ("the block", "auth"), ("the last page", "passed")):
+        g = [x for x in acc if x["v13"]["where"] == where]
+        out.append(f"- Accepted from {lab}: {len(g)}, {sum(not x['v13']['ok_page'] for x in g)} wrong against the page.")
+    v12acc = [x for x in rows if x["v12"]["num"]]
+    out.append(
+        f"- Full text: {sum(bool(x['v13']['fulltext']) for x in v12acc)} of {len(v12acc)} v12 accepts "
+        "(single-page documents have no later page to read)."
+    )
+    for lab, g in (
+        ("rule R", [x for x in rows if x["v13"]["rveto"]]),
+        ("rule H", [x for x in rows if x["v13"].get("dveto")]),
+        ("rule G", [x for x in rows if x["v13"].get("veto")]),
+        ("rule B", [x for x in rows if x["v13"].get("register")]),
+    ):
+        out.append(
+            f"- Removed by {lab}: {len(g)}, of which {sum(not x['v13']['ok_page'] for x in g)} wrong "
+            "(scored on the read before removal)."
+        )
+    out.append(
+        f"- Against the listing as published: {sum(not x['v13']['ok_listing'] for x in acc)} wrong of {len(acc)}; "
+        f"{sum(x['v13']['adjudicated'] for x in acc)} accepted documents were adjudicated."
     )
     return out
 
