@@ -1,0 +1,1761 @@
+{
+  "benchmark": "nrl-ai/vn-ocr-documents-eval",
+  "subset": "real",
+  "snapshot_revision": "36f3060fd7628937c77c1b1e2a95892f24f562e0",
+  "gold_metadata_sha256": "7aef621342af14a1681f6ff465d257a8e829ca6c0e30da046552991aed6d9c41",
+  "gold_pages": 9,
+  "seed": 20261129,
+  "scoring_policy": "Strict CER/WER: NFC, collapse whitespace, preserve case/diacritics/punctuation; NIST TRAIT-style unordered tokens: casefold, strip punctuation except internal hyphen, one-to-one token matching at NED thresholds 0/.1/.2/.3; document-cluster bootstrap, 2000 resamples",
+  "candidates": {
+    "indra_otsu": {
+      "name": "indra_otsu",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.10364645263575109,
+      "character_accuracy_1_minus_cer": 0.8963535473642489,
+      "cer_without_whitespace": 0.10953706046040981,
+      "cer_without_diacritics": 0.10152626697023358,
+      "wer": 0.14750608272506083,
+      "ordered_word_accuracy_1_minus_wer": 0.8524939172749392,
+      "normalized_edit_similarity_macro": 0.8990869288681742,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2989,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9308626596075988,
+          "precision": 0.9174340085942296,
+          "f1": 0.9240995517081465
+        },
+        "0.1": {
+          "matched_words": 2989,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9308626596075988,
+          "precision": 0.9174340085942296,
+          "f1": 0.9240995517081465
+        },
+        "0.2": {
+          "matched_words": 3006,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9361569604484584,
+          "precision": 0.9226519337016574,
+          "f1": 0.9293553872314113
+        },
+        "0.3": {
+          "matched_words": 3024,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.941762690750545,
+          "precision": 0.9281767955801105,
+          "f1": 0.9349203895501623
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.10407445496347975,
+      "latency_ms_median": 394.7,
+      "latency_ms_p95": 970.6,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.0812283626105911,
+          0.13038386467143787
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.1417910447761194,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.1925925925925926,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.10370768404083826,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.036575875486381325,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.0885009030704395,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.07615112160566706,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.1052158273381295,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.08900523560209424,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.10312981015905592,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "9bf32201654e878b50b30a9f9fc7e8f210f67acb951d2d752e8a4c65eb52b30b"
+    },
+    "indra_otsu_deskew": {
+      "name": "indra_otsu_deskew",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.09446426212181265,
+      "character_accuracy_1_minus_cer": 0.9055357378781873,
+      "cer_without_whitespace": 0.10043005312420947,
+      "cer_without_diacritics": 0.09275655620204064,
+      "wer": 0.1362530413625304,
+      "ordered_word_accuracy_1_minus_wer": 0.8637469586374695,
+      "normalized_edit_similarity_macro": 0.9086535876144245,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2994,
+          "reference_words": 3211,
+          "predicted_words": 3256,
+          "accuracy_recall": 0.932419806913734,
+          "precision": 0.9195331695331695,
+          "f1": 0.9259316530075768
+        },
+        "0.1": {
+          "matched_words": 2994,
+          "reference_words": 3211,
+          "predicted_words": 3256,
+          "accuracy_recall": 0.932419806913734,
+          "precision": 0.9195331695331695,
+          "f1": 0.9259316530075768
+        },
+        "0.2": {
+          "matched_words": 3010,
+          "reference_words": 3211,
+          "predicted_words": 3256,
+          "accuracy_recall": 0.9374026782933665,
+          "precision": 0.9244471744471745,
+          "f1": 0.9308798515540435
+        },
+        "0.3": {
+          "matched_words": 3024,
+          "reference_words": 3211,
+          "predicted_words": 3256,
+          "accuracy_recall": 0.941762690750545,
+          "precision": 0.9287469287469288,
+          "f1": 0.935209525282202
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.0938423650972642,
+      "latency_ms_median": 280.5,
+      "latency_ms_p95": 466.5,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.0794340151302886,
+          0.1089723926380368
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.1417910447761194,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.10505050505050505,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.09940891993551854,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.03735408560311284,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.0885009030704395,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.07615112160566706,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.1052158273381295,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.08900523560209424,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.10210364289379169,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "861069a7c0e985f0ba29d19903a0bb8add8a3bd38b6fffa5df048f9d3b08564f"
+    },
+    "indra_qwen3_4b": {
+      "name": "indra_qwen3_4b",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.119963007002246,
+      "character_accuracy_1_minus_cer": 0.880036992997754,
+      "cer_without_whitespace": 0.1281726958428198,
+      "cer_without_diacritics": 0.12151108862467325,
+      "wer": 0.15206812652068127,
+      "ordered_word_accuracy_1_minus_wer": 0.8479318734793188,
+      "normalized_edit_similarity_macro": 0.8832325895274852,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2987,
+          "reference_words": 3211,
+          "predicted_words": 3182,
+          "accuracy_recall": 0.9302398006851448,
+          "precision": 0.9387177875549969,
+          "f1": 0.9344595651493821
+        },
+        "0.1": {
+          "matched_words": 2988,
+          "reference_words": 3211,
+          "predicted_words": 3182,
+          "accuracy_recall": 0.9305512301463719,
+          "precision": 0.9390320553111251,
+          "f1": 0.9347724073205068
+        },
+        "0.2": {
+          "matched_words": 2994,
+          "reference_words": 3211,
+          "predicted_words": 3182,
+          "accuracy_recall": 0.932419806913734,
+          "precision": 0.9409176618478944,
+          "f1": 0.9366494603472547
+        },
+        "0.3": {
+          "matched_words": 2999,
+          "reference_words": 3211,
+          "predicted_words": 3182,
+          "accuracy_recall": 0.9339769542198691,
+          "precision": 0.9424890006285355,
+          "f1": 0.9382136712028781
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.11935607522275461,
+      "latency_ms_median": 39299.3,
+      "latency_ms_p95": 85125.9,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.09195819422267383,
+          0.14716253076974253
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.17350746268656717,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.19393939393939394,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.09618484685652874,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.03346303501945525,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.1559301625526791,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.089728453364817,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.11241007194244604,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.12001610954490535,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.09902514109799897,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "9fb66dd9ee307f8bfaa92f0b1a6087dbdecf7e155c063fa5f149d0046141f56c"
+    },
+    "indra_qwen3_4b_delta": {
+      "name": "indra_qwen3_4b_delta",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.10358039371119038,
+      "character_accuracy_1_minus_cer": 0.8964196062888097,
+      "cer_without_whitespace": 0.10945273631840796,
+      "cer_without_diacritics": 0.10152626697023358,
+      "wer": 0.14720194647201945,
+      "ordered_word_accuracy_1_minus_wer": 0.8527980535279805,
+      "normalized_edit_similarity_macro": 0.8991425400348966,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2990,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9311740890688259,
+          "precision": 0.9177409453652547,
+          "f1": 0.9244087185036326
+        },
+        "0.1": {
+          "matched_words": 2990,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9311740890688259,
+          "precision": 0.9177409453652547,
+          "f1": 0.9244087185036326
+        },
+        "0.2": {
+          "matched_words": 3007,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9364683899096855,
+          "precision": 0.9229588704726827,
+          "f1": 0.9296645540268975
+        },
+        "0.3": {
+          "matched_words": 3025,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9420741202117721,
+          "precision": 0.9284837323511357,
+          "f1": 0.9352295563456486
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.10401744567096508,
+      "latency_ms_median": 5304.1,
+      "latency_ms_p95": 9256.0,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.08136627020433058,
+          0.12881977454841775
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.1417910447761194,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.1925925925925926,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.10370768404083826,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.036575875486381325,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.0885009030704395,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.07615112160566706,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.1052158273381295,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.08900523560209424,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.10261672652642381,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "507c5db6e072282853f057416a9717707f6f3844e563daa0bd9cb7e95389092f"
+    },
+    "indra_gray": {
+      "name": "indra_gray",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.1069493988637865,
+      "character_accuracy_1_minus_cer": 0.8930506011362135,
+      "cer_without_whitespace": 0.11189813643646176,
+      "cer_without_diacritics": 0.10405599123028923,
+      "wer": 0.15298053527980535,
+      "ordered_word_accuracy_1_minus_wer": 0.8470194647201946,
+      "normalized_edit_similarity_macro": 0.8966103158929667,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2992,
+          "reference_words": 3211,
+          "predicted_words": 3266,
+          "accuracy_recall": 0.93179694799128,
+          "precision": 0.9161053276178812,
+          "f1": 0.9238845144356955
+        },
+        "0.1": {
+          "matched_words": 2992,
+          "reference_words": 3211,
+          "predicted_words": 3266,
+          "accuracy_recall": 0.93179694799128,
+          "precision": 0.9161053276178812,
+          "f1": 0.9238845144356955
+        },
+        "0.2": {
+          "matched_words": 3005,
+          "reference_words": 3211,
+          "predicted_words": 3266,
+          "accuracy_recall": 0.9358455309872314,
+          "precision": 0.9200857317819964,
+          "f1": 0.9278987185425353
+        },
+        "0.3": {
+          "matched_words": 3022,
+          "reference_words": 3211,
+          "predicted_words": 3266,
+          "accuracy_recall": 0.9411398318280909,
+          "precision": 0.9252908756889161,
+          "f1": 0.933148062374556
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.10651510309049651,
+      "latency_ms_median": 259.6,
+      "latency_ms_p95": 412.4,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.08504333654344766,
+          0.13133431187530578
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.13681592039800994,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.19124579124579125,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.10531972058033315,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.042801556420233464,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.08729680915111379,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.07497048406139316,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.1079136690647482,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.10914216673378976,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.10312981015905592,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "ac0e27b6f3016f6241d026c0a2122b8d236d2e0972f643a6fb224a78ca642e73"
+    },
+    "indra_adaptive": {
+      "name": "indra_adaptive",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.1037125115603118,
+      "character_accuracy_1_minus_cer": 0.8962874884396882,
+      "cer_without_whitespace": 0.10953706046040981,
+      "cer_without_diacritics": 0.10211653596424657,
+      "wer": 0.14841849148418493,
+      "ordered_word_accuracy_1_minus_wer": 0.851581508515815,
+      "normalized_edit_similarity_macro": 0.8988178358306487,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2986,
+          "reference_words": 3211,
+          "predicted_words": 3252,
+          "accuracy_recall": 0.9299283712239178,
+          "precision": 0.9182041820418204,
+          "f1": 0.9240290886585177
+        },
+        "0.1": {
+          "matched_words": 2987,
+          "reference_words": 3211,
+          "predicted_words": 3252,
+          "accuracy_recall": 0.9302398006851448,
+          "precision": 0.9185116851168512,
+          "f1": 0.9243385424725359
+        },
+        "0.2": {
+          "matched_words": 3000,
+          "reference_words": 3211,
+          "predicted_words": 3252,
+          "accuracy_recall": 0.9342883836810962,
+          "precision": 0.922509225092251,
+          "f1": 0.9283614420547734
+        },
+        "0.3": {
+          "matched_words": 3015,
+          "reference_words": 3211,
+          "predicted_words": 3252,
+          "accuracy_recall": 0.9389598255995018,
+          "precision": 0.9271217712177122,
+          "f1": 0.9330032492650473
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.104621805855329,
+      "latency_ms_median": 216.5,
+      "latency_ms_p95": 452.0,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.0803312629399586,
+          0.13071253071253072
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.14054726368159204,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.2026936026936027,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.1155292853304675,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.034241245136186774,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.09271523178807947,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.0743801652892562,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.10881294964028777,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.08699154248892468,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.08568496664956388,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "ec5132296096538ce7b5aabcbea743924eaf9a30d7eb53d5b251d5fdbef60ea6"
+    },
+    "indra_clahe_up": {
+      "name": "indra_clahe_up",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.10424098295679746,
+      "character_accuracy_1_minus_cer": 0.8957590170432026,
+      "cer_without_whitespace": 0.10911543975040054,
+      "cer_without_diacritics": 0.10220086010624842,
+      "wer": 0.14537712895377128,
+      "ordered_word_accuracy_1_minus_wer": 0.8546228710462287,
+      "normalized_edit_similarity_macro": 0.8981544818218572,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 3002,
+          "reference_words": 3211,
+          "predicted_words": 3260,
+          "accuracy_recall": 0.9349112426035503,
+          "precision": 0.9208588957055215,
+          "f1": 0.927831865244939
+        },
+        "0.1": {
+          "matched_words": 3002,
+          "reference_words": 3211,
+          "predicted_words": 3260,
+          "accuracy_recall": 0.9349112426035503,
+          "precision": 0.9208588957055215,
+          "f1": 0.927831865244939
+        },
+        "0.2": {
+          "matched_words": 3013,
+          "reference_words": 3211,
+          "predicted_words": 3260,
+          "accuracy_recall": 0.9383369666770477,
+          "precision": 0.9242331288343558,
+          "f1": 0.9312316488950704
+        },
+        "0.3": {
+          "matched_words": 3029,
+          "reference_words": 3211,
+          "predicted_words": 3260,
+          "accuracy_recall": 0.9433198380566802,
+          "precision": 0.9291411042944785,
+          "f1": 0.9361767887498069
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.10499682114713871,
+      "latency_ms_median": 242.7,
+      "latency_ms_p95": 396.8,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.08393339333933393,
+          0.13035589672016748
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.14116915422885573,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.1919191919191919,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.10370768404083826,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.042801556420233464,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.0885009030704395,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.0808736717827627,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.10701438848920863,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.0873942811115586,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.10159055926115956,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "407e478e4cae50f696b9944f9beaba57f534a6663396b2605b0c4ec74e2f1f90"
+    },
+    "indra_otsu_variant": {
+      "name": "indra_otsu_variant",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.10364645263575109,
+      "character_accuracy_1_minus_cer": 0.8963535473642489,
+      "cer_without_whitespace": 0.10953706046040981,
+      "cer_without_diacritics": 0.10152626697023358,
+      "wer": 0.14750608272506083,
+      "ordered_word_accuracy_1_minus_wer": 0.8524939172749392,
+      "normalized_edit_similarity_macro": 0.8990869288681742,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2989,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9308626596075988,
+          "precision": 0.9174340085942296,
+          "f1": 0.9240995517081465
+        },
+        "0.1": {
+          "matched_words": 2989,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9308626596075988,
+          "precision": 0.9174340085942296,
+          "f1": 0.9240995517081465
+        },
+        "0.2": {
+          "matched_words": 3006,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.9361569604484584,
+          "precision": 0.9226519337016574,
+          "f1": 0.9293553872314113
+        },
+        "0.3": {
+          "matched_words": 3024,
+          "reference_words": 3211,
+          "predicted_words": 3258,
+          "accuracy_recall": 0.941762690750545,
+          "precision": 0.9281767955801105,
+          "f1": 0.9349203895501623
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.10407445496347975,
+      "latency_ms_median": 248.6,
+      "latency_ms_p95": 449.0,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.08225406448057317,
+          0.13037149986138064
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.1417910447761194,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.1925925925925926,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.10370768404083826,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.036575875486381325,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.0885009030704395,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.07615112160566706,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.1052158273381295,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.08900523560209424,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.10312981015905592,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "96243d5b1543e523e686a48a671c39f5ba870bcfa5acf89fbc3fd463d2572cea"
+    },
+    "indra_v1_gray": {
+      "name": "indra_v1_gray",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.1069493988637865,
+      "character_accuracy_1_minus_cer": 0.8930506011362135,
+      "cer_without_whitespace": 0.11189813643646176,
+      "cer_without_diacritics": 0.10405599123028923,
+      "wer": 0.15298053527980535,
+      "ordered_word_accuracy_1_minus_wer": 0.8470194647201946,
+      "normalized_edit_similarity_macro": 0.8966103158929667,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2992,
+          "reference_words": 3211,
+          "predicted_words": 3266,
+          "accuracy_recall": 0.93179694799128,
+          "precision": 0.9161053276178812,
+          "f1": 0.9238845144356955
+        },
+        "0.1": {
+          "matched_words": 2992,
+          "reference_words": 3211,
+          "predicted_words": 3266,
+          "accuracy_recall": 0.93179694799128,
+          "precision": 0.9161053276178812,
+          "f1": 0.9238845144356955
+        },
+        "0.2": {
+          "matched_words": 3005,
+          "reference_words": 3211,
+          "predicted_words": 3266,
+          "accuracy_recall": 0.9358455309872314,
+          "precision": 0.9200857317819964,
+          "f1": 0.9278987185425353
+        },
+        "0.3": {
+          "matched_words": 3022,
+          "reference_words": 3211,
+          "predicted_words": 3266,
+          "accuracy_recall": 0.9411398318280909,
+          "precision": 0.9252908756889161,
+          "f1": 0.933148062374556
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.10651510309049651,
+      "latency_ms_median": 276.6,
+      "latency_ms_p95": 497.9,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.08482077002507744,
+          0.12985189864532884
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.13681592039800994,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.19124579124579125,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.10531972058033315,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.042801556420233464,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.08729680915111379,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.07497048406139316,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.1079136690647482,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.10914216673378976,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.10312981015905592,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "b638b5a9b12a4f17ee2a45d15ec93487f0e2eeaf9c27205d9a96503225424e7f"
+    },
+    "tesseract_vie_eng": {
+      "name": "tesseract_vie_eng",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.12465319064605629,
+      "character_accuracy_1_minus_cer": 0.8753468093539437,
+      "cer_without_whitespace": 0.1326418753689181,
+      "cer_without_diacritics": 0.11400623998650813,
+      "wer": 0.20772506082725062,
+      "ordered_word_accuracy_1_minus_wer": 0.7922749391727494,
+      "normalized_edit_similarity_macro": 0.8748383071311375,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2834,
+          "reference_words": 3211,
+          "predicted_words": 3270,
+          "accuracy_recall": 0.8825910931174089,
+          "precision": 0.8666666666666667,
+          "f1": 0.8745563956179602
+        },
+        "0.1": {
+          "matched_words": 2837,
+          "reference_words": 3211,
+          "predicted_words": 3270,
+          "accuracy_recall": 0.8835253815010901,
+          "precision": 0.8675840978593272,
+          "f1": 0.8754821786761303
+        },
+        "0.2": {
+          "matched_words": 2879,
+          "reference_words": 3211,
+          "predicted_words": 3270,
+          "accuracy_recall": 0.8966054188726253,
+          "precision": 0.8804281345565749,
+          "f1": 0.8884431414905107
+        },
+        "0.3": {
+          "matched_words": 2911,
+          "reference_words": 3211,
+          "predicted_words": 3270,
+          "accuracy_recall": 0.9065711616318903,
+          "precision": 0.8902140672782874,
+          "f1": 0.8983181607776578
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.12920878246912565,
+      "latency_ms_median": 2414.3,
+      "latency_ms_p95": 2926.5,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.10829931972789116,
+          0.1468774094063223
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.14676616915422885,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.1589225589225589,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.09940891993551854,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.09571984435797666,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.09813365442504515,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.12160566706021252,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.21762589928057555,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.10873942811115586,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.1159569009748589,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "013b7f0dc4052154beabb0cf6023beaf7568190dfdb740592389078094705d41"
+    },
+    "vietocr_full_line": {
+      "name": "vietocr_full_line",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.25881886642885454,
+      "character_accuracy_1_minus_cer": 0.7411811335711455,
+      "cer_without_whitespace": 0.27826966860612196,
+      "cer_without_diacritics": 0.26469348174382323,
+      "wer": 0.34397810218978103,
+      "ordered_word_accuracy_1_minus_wer": 0.656021897810219,
+      "normalized_edit_similarity_macro": 0.7426911519752838,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2575,
+          "reference_words": 3211,
+          "predicted_words": 3103,
+          "accuracy_recall": 0.8019308626596076,
+          "precision": 0.8298420883016435,
+          "f1": 0.8156477668672789
+        },
+        "0.1": {
+          "matched_words": 2576,
+          "reference_words": 3211,
+          "predicted_words": 3103,
+          "accuracy_recall": 0.8022422921208346,
+          "precision": 0.8301643570737995,
+          "f1": 0.8159645232815965
+        },
+        "0.2": {
+          "matched_words": 2612,
+          "reference_words": 3211,
+          "predicted_words": 3103,
+          "accuracy_recall": 0.8134537527250078,
+          "precision": 0.8417660328714147,
+          "f1": 0.8273677541970225
+        },
+        "0.3": {
+          "matched_words": 2663,
+          "reference_words": 3211,
+          "predicted_words": 3103,
+          "accuracy_recall": 0.8293366552475864,
+          "precision": 0.8582017402513696,
+          "f1": 0.8435223313272093
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.2667812824812828,
+      "latency_ms_median": 4330.7,
+      "latency_ms_p95": 6114.7,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.20284038283420808,
+          0.3202042815167203
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.31405472636815923,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.3872053872053872,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.19935518538420205,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.16264591439688716,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.16676700782661047,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.35714285714285715,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.41276978417266186,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.25332259363672976,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.1477680861980503,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "3f2d04a572d999c8475151c3d2fddf5d42a1913f39c553a839de1edcef8385a5"
+    },
+    "vietocr_tesseract_boxes": {
+      "name": "vietocr_tesseract_boxes",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.3256044391597305,
+      "character_accuracy_1_minus_cer": 0.6743955608402695,
+      "cer_without_whitespace": 0.3501981617337044,
+      "cer_without_diacritics": 0.3317311746352981,
+      "wer": 0.4072384428223844,
+      "ordered_word_accuracy_1_minus_wer": 0.5927615571776156,
+      "normalized_edit_similarity_macro": 0.7004237411902843,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2890,
+          "reference_words": 3211,
+          "predicted_words": 3315,
+          "accuracy_recall": 0.9000311429461227,
+          "precision": 0.8717948717948718,
+          "f1": 0.8856880171621208
+        },
+        "0.1": {
+          "matched_words": 2894,
+          "reference_words": 3211,
+          "predicted_words": 3315,
+          "accuracy_recall": 0.9012768607910309,
+          "precision": 0.873001508295626,
+          "f1": 0.8869138829298192
+        },
+        "0.2": {
+          "matched_words": 2915,
+          "reference_words": 3211,
+          "predicted_words": 3315,
+          "accuracy_recall": 0.9078168794767985,
+          "precision": 0.8793363499245852,
+          "f1": 0.893349678210236
+        },
+        "0.3": {
+          "matched_words": 2950,
+          "reference_words": 3211,
+          "predicted_words": 3315,
+          "accuracy_recall": 0.9187169106197446,
+          "precision": 0.889894419306184,
+          "f1": 0.9040760036775973
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.31917721145896255,
+      "latency_ms_median": 4450.0,
+      "latency_ms_p95": 6266.1,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.25567785983001257,
+          0.40780699782722707
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.3376865671641791,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.6033670033670033,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.29930145083288556,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.14396887159533073,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.22215532811559302,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.23553719008264462,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.25359712230215825,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.34393878372935965,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.43304258594150846,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "0b53b70aed99388b9bee5cb1cef9b771fb96a772c4b2091e14a4828cf8d0e023"
+    },
+    "vietocr_transformer_tesseract_boxes": {
+      "name": "vietocr_transformer_tesseract_boxes",
+      "candidate_pages": 9,
+      "gold_pages": 9,
+      "coverage": 1.0,
+      "missing_candidate_pages": 0,
+      "runtime_errors": 0,
+      "empty_outputs": 0,
+      "cer_whitespace_normalized": 0.3199894305720703,
+      "character_accuracy_1_minus_cer": 0.6800105694279297,
+      "cer_without_whitespace": 0.34716249262163756,
+      "cer_without_diacritics": 0.3322371194873092,
+      "wer": 0.38077858880778587,
+      "ordered_word_accuracy_1_minus_wer": 0.6192214111922141,
+      "normalized_edit_similarity_macro": 0.7038627810203693,
+      "nist_trait_unordered_word": {
+        "0.0": {
+          "matched_words": 2951,
+          "reference_words": 3211,
+          "predicted_words": 3291,
+          "accuracy_recall": 0.9190283400809717,
+          "precision": 0.8966879367973261,
+          "f1": 0.9077207013226699
+        },
+        "0.1": {
+          "matched_words": 2956,
+          "reference_words": 3211,
+          "predicted_words": 3291,
+          "accuracy_recall": 0.9205854873871068,
+          "precision": 0.8982072318444242,
+          "f1": 0.9092586896339587
+        },
+        "0.2": {
+          "matched_words": 2967,
+          "reference_words": 3211,
+          "predicted_words": 3291,
+          "accuracy_recall": 0.9240112114606042,
+          "precision": 0.9015496809480401,
+          "f1": 0.9126422639187942
+        },
+        "0.3": {
+          "matched_words": 2992,
+          "reference_words": 3211,
+          "predicted_words": 3291,
+          "accuracy_recall": 0.93179694799128,
+          "precision": 0.9091461561835309,
+          "f1": 0.9203322054752384
+        }
+      },
+      "page_exact_match": 0.0,
+      "macro_document_cer": 0.3148720062322141,
+      "latency_ms_median": 18923.5,
+      "latency_ms_p95": 27374.0,
+      "bootstrap_95_ci": {
+        "cer95": [
+          0.2562225475841874,
+          0.3845637133069121
+        ],
+        "exact95": [
+          0.0,
+          0.0
+        ],
+        "bootstrap_unit": "document",
+        "n_documents": 9,
+        "rounds": 2000
+      },
+      "per_document": {
+        "real_qd_729_ttg": {
+          "cer_whitespace_normalized": 0.3246268656716418,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_cv_3722_metro": {
+          "cer_whitespace_normalized": 0.5468013468013468,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_nq_115_ba_vi": {
+          "cer_whitespace_normalized": 0.2864051585169264,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_qd_707_ttg": {
+          "cer_whitespace_normalized": 0.2132295719844358,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_21_bct_fuel": {
+          "cer_whitespace_normalized": 0.20048163756773027,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_qd_2280_water": {
+          "cer_whitespace_normalized": 0.2319952774498229,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_tb_453_flag": {
+          "cer_whitespace_normalized": 0.25449640287769787,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_hanoi_kh_173_festival": {
+          "cer_whitespace_normalized": 0.3407168747482884,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        },
+        "real_tt_37_bca_vehicle": {
+          "cer_whitespace_normalized": 0.43509492047203696,
+          "page_exact_match": false,
+          "runtime_error": false,
+          "empty_output": false
+        }
+      },
+      "candidate_sha256": "4d98bc1fab31acdeef5e316c9d0cf193eb47ec3a60173e41580ab1e26817d58f"
+    }
+  },
+  "paired_comparisons": {
+    "indra_otsu_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": -0.02100673801030519,
+      "ci95": [
+        -0.04393939393939394,
+        -0.0027146250424160165
+      ],
+      "rounds": 5000
+    },
+    "indra_otsu_deskew_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": -0.030188928524243624,
+      "ci95": [
+        -0.051288206112978074,
+        -0.014280345734686208
+      ],
+      "rounds": 5000
+    },
+    "indra_qwen3_4b_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": -0.004690183643810279,
+      "ci95": [
+        -0.03347128439700864,
+        0.019967400162999183
+      ],
+      "rounds": 5000
+    },
+    "indra_qwen3_4b_delta_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": -0.0210727969348659,
+      "ci95": [
+        -0.04401154401154401,
+        -0.002761910740066537
+      ],
+      "rounds": 5000
+    },
+    "indra_gray_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": -0.017703791782269784,
+      "ci95": [
+        -0.0412510312757819,
+        6.740361283364789e-05
+      ],
+      "rounds": 5000
+    },
+    "indra_adaptive_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": -0.020940679085744485,
+      "ci95": [
+        -0.04493274174237622,
+        0.0002818489289740699
+      ],
+      "rounds": 5000
+    },
+    "indra_clahe_up_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": -0.02041220768925882,
+      "ci95": [
+        -0.04213854978673334,
+        -0.0028473049927161967
+      ],
+      "rounds": 5000
+    },
+    "indra_otsu_variant_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": -0.02100673801030519,
+      "ci95": [
+        -0.04393939393939394,
+        -0.0027146250424160165
+      ],
+      "rounds": 5000
+    },
+    "indra_v1_gray_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": -0.017703791782269784,
+      "ci95": [
+        -0.0412510312757819,
+        6.740361283364789e-05
+      ],
+      "rounds": 5000
+    },
+    "vietocr_full_line_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": 0.13416567578279825,
+      "ci95": [
+        0.09029360504089019,
+        0.17913751249464516
+      ],
+      "rounds": 5000
+    },
+    "vietocr_tesseract_boxes_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": 0.20095124851367419,
+      "ci95": [
+        0.1311210348013551,
+        0.27331945470418373
+      ],
+      "rounds": 5000
+    },
+    "vietocr_transformer_tesseract_boxes_vs_tesseract_vie_eng": {
+      "n_pages": 9,
+      "n_documents": 9,
+      "bootstrap_unit": "document",
+      "candidate_minus_reference_cer": 0.195336239926014,
+      "ci95": [
+        0.13328941589811155,
+        0.25830235049467515
+      ],
+      "rounds": 5000
+    }
+  },
+  "scoring_code_sha256": {
+    "benchmark_public_vn.py": "af93fb10c3e1a8ff9364991500537d3900402f550db1a14afd1f2aee876da013",
+    "evaluate_ocr.py": "02cc689bc21d0a2f3912d7e0872ce530099e9b9788c742c2a28360a34ae41317"
+  }
+}

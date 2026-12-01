@@ -33,15 +33,53 @@ release.
   release (headers, seals, authentication blocks) was searched for ID-card words, birth dates and
   CCCD-shaped numbers. 12 hits, all signature timestamps or OCR garble, are listed with reasons in
   [`pii_reviewed.json`](pii_reviewed.json).
-  - The **body** of the documents was not screened. Some decisions (awards, discipline,
-    nationality) can list named individuals on later pages. They are public documents, but this is
-    why page images are not released in this tier.
-- **Licence of the source documents: not legally verified.** The portal asks that republished
-  material credit "Cục Thông tin và Truyền thông Chính phủ" or "www.chinhphu.vn". It links no
-  terms-of-use page. Article 15 of the Law on Intellectual Property excludes legal and
-  administrative documents from copyright, but this was not checked against the official text for
-  this release. Tier 1 redistributes no document, only URLs, hashes and short OCR text of
-  headers.
+  - A heuristic full-text screen has run over all **53,068 pages in 3,226 documents**. Text layer
+    and OCR read 53,064; the remaining 4 sparse pages were manually checked at 300 dpi and had no
+    personal-data value visible. It flagged 119 documents for at least one signal:
+    ID number (9), birth date (4), residence (16), or person-related status (95; categories overlap).
+    A blinded visual audit of 100 random unflagged pages by the implementing agent found zero
+    misses (one-sided exact 95% upper bound 2.95%). A second audit of 300 additional random pages
+    by a separate AI agent, using page images only, also found zero misses (upper bound 0.994%);
+    this was not an external human or domain-expert review. The flags are not adjudicated, and
+    these samples do not establish safe automated release. OCR can miss text. See the method,
+    results and limits in
+    [`audits/pii_fulltext/`](../audits/pii_fulltext/).
+  - An exploratory Tesseract pilot ran on 300 pages: 299 were readable, but 51 repeated an existing
+    Tesseract read; 112 pages had under 90% normalized agreement and one was unreadable. The human
+    queue prioritizes 164 pages. Agreement is not accuracy; human comparison/correction is pending
+    and the full second pass has not run.
+  - PP-OCRv6 is wired as an optional third local candidate because its current release lists
+    Vietnamese support. It has not been run or measured on this collection, so it is not yet the
+    default and no accuracy gain is claimed. See [`TECH_RESEARCH.md`](../audits/pii_fulltext/TECH_RESEARCH.md).
+  - Some decisions (awards, discipline, nationality) can list named individuals on later pages.
+    Page images are not released in this tier. The screen checks both the primary page read and a
+    second local Tesseract read; it unions their personal-data signals and marks text disagreements
+    for human review. `build.py` requires this two-read screen and quarantines documents with
+    unresolved signals, OCR disagreements, unreadable pages, or identity markers in header/seal OCR.
+    False positives reduce coverage. Agreement between engines still does not prove that a page is
+    correct.
+- **Copyright of the source documents: checked against the statute, but not reviewed by a
+  lawyer.**
+  - Article 15(2) of the Law on Intellectual Property (50/2005/QH11) puts outside copyright
+    protection "văn bản quy phạm pháp luật, văn bản hành chính, văn bản khác thuộc lĩnh vực tư pháp
+    và bản dịch chính thức của văn bản đó". In English: legal normative documents, administrative
+    documents, other judicial documents and their official translations.
+  - Clause 2 has not changed since 2005. This was read on 2026-11-27 in two consolidated texts
+    issued by the Office of the National Assembly and posted on datafiles.chinhphu.vn:
+    - `vbpq/2025/9/155-vbhn-vpqh.pdf`, which covers the amendments up to 93/2025/QH15;
+    - `vbpq/2026/10/160-vbhn-vpqh.signed.pdf` (sha256 `839e0991…125e06c`), which also covers
+      131/2025/QH15 and 11/2026/QH16.
+  - The only change to Article 15 is clause 4 (ideas, slogans, titles), added by 131/2025/QH15
+    from 01/04/2026.
+  - What the article does not settle:
+    - Consolidated texts (VBHN) are not named in it. They reproduce normative documents, but
+      whether they count as one is our reading, not the statute's.
+    - The article is about copyright only. It says nothing about personal data in the documents
+      (see the bullet above).
+    - It does not cover the portal's request that republished material credit "Cục Thông tin và
+      Truyền thông Chính phủ" or "www.chinhphu.vn". This release keeps that credit. The portal links
+      no terms-of-use page.
+  - Tier 1 redistributes no document, only URLs, hashes and short OCR text of headers.
 - **The URLs can rot.** Documents can be re-signed or moved. `download.py` reports a changed or
   missing file and does not keep it. In a test on 2026-11-27, 3 of 3 sampled files matched their
   hash.
@@ -130,8 +168,9 @@ batch that tested it ([PREREG.md](../audits/real_scans/PREREG.md)).
 uv run python dataset/build.py
 ```
 
-The build reads `data/private/`, which is not public. It fails if a new identity marker appears in
-the OCR text.
+The build reads `data/private/`, which is not public. It requires the two-engine full-text screen;
+the human reviewer workflow compares both candidates page by page and records a corrected private
+transcript. See `audits/pii_fulltext/README.md` for commands and review fields.
 
 ```bash
 python dataset/download.py --out data/vbcp-numdate-pdf --batch 8

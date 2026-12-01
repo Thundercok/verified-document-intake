@@ -264,12 +264,48 @@ def main() -> None:
         ocr += o
         print(f"batch {batch}: {len(d)} documents, {len(o)} OCR records", file=sys.stderr)
 
-    reviewed = json.loads((ROOT / "pii_reviewed.json").read_text(encoding="utf-8"))
-    unreviewed = [h for h in pii_hits(ocr) if h[0] not in reviewed]
-    if unreviewed:
-        for h in unreviewed:
-            print("PII screen:", *h, sep=" | ", file=sys.stderr)
-        sys.exit(f"{len(unreviewed)} unreviewed identity markers: review them and add to dataset/pii_reviewed.json")
+    # Full-text screen (audits/pii_fulltext/screen.py): categories and page numbers only, no text.
+    fulltext = ROOT / "pii_fulltext.json"
+    if not fulltext.exists():
+        sys.exit("full-text personal-data screen is missing; run audits/pii_fulltext/screen.py before building")
+    screened = json.loads(fulltext.read_text(encoding="utf-8"))
+    expected_ids = {d["doc_id"] for d in docs}
+    expected_pages = {d["doc_id"]: d["pages"] for d in docs}
+    missing = sorted(expected_ids - screened.keys())
+    unexpected = sorted(screened.keys() - expected_ids)
+    incomplete = sorted(
+        doc_id for doc_id in expected_ids & screened.keys()
+        if screened[doc_id].get("screen") != "fulltext-v2"
+        or screened[doc_id].get("pages_read") != expected_pages[doc_id]
+        or screened[doc_id].get("pages_unread") != 0
+        or screened[doc_id].get("verification_engine") != "tesseract-vie"
+        or screened[doc_id].get("verification_pages_read", 0)
+        + screened[doc_id].get("verification_pages_unread", 0) != expected_pages[doc_id]
+    )
+    if missing or unexpected or incomplete:
+        sys.exit(
+            "full-text personal-data screen is not complete: "
+            f"{len(missing)} missing documents, {len(unexpected)} unexpected documents, "
+            f"{len(incomplete)} documents with unread or mismatched pages; "
+            "resolve these before building the release"
+        )
+    for d in docs:
+        d["personal_data_screen"] = screened[d["doc_id"]]
+
+    # Fail closed: any full-text signal, OCR disagreement, manual-review source, or legacy
+    # OCR identity marker quarantines the whole document and all of its OCR records.
+    fulltext_excluded = {
+        doc_id for doc_id, record in screened.items()
+        if any(record.get("flags", {}).values())
+        or record.get("page_sources", {}).get("manual_review", 0) > 0
+        or record.get("verification_pages_unread", 0) > 0
+        or record.get("verification_disagreement_pages")
+        or record.get("verification_same_engine_pages")
+    }
+    ocr_marker_excluded = {doc_id for doc_id, _crop, _context in pii_hits(ocr)}
+    excluded = fulltext_excluded | ocr_marker_excluded
+    docs = [d for d in docs if d["doc_id"] not in excluded]
+    ocr = [o for o in ocr if o["doc_id"] not in excluded]
 
     files = {"documents.jsonl": jsonl(docs), "ocr.jsonl.gz": gz(jsonl(ocr))}
     args.out.mkdir(parents=True, exist_ok=True)
@@ -277,7 +313,12 @@ def main() -> None:
         (args.out / name).write_bytes(data)
     meta = json.dumps(croissant(files), ensure_ascii=False, indent=2) + "\n"
     (args.out / "croissant.json").write_text(meta, encoding="utf-8")
-    print(f"{len(docs)} documents, {len(ocr)} OCR records -> {args.out}", file=sys.stderr)
+    print(
+        f"{len(docs)} documents, {len(ocr)} OCR records -> {args.out}; "
+        f"automatically excluded {len(excluded)} documents "
+        f"({len(fulltext_excluded)} full-text/manual-review, {len(ocr_marker_excluded)} OCR-marker; overlapping)",
+        file=sys.stderr,
+    )
 
 
 if __name__ == "__main__":

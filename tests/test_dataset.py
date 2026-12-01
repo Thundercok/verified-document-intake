@@ -91,3 +91,16 @@ def test_released_index_is_consistent():
     files = {f["name"]: f["sha256"] for f in meta["distribution"]}
     for name, sha in files.items():
         assert download.digest((ROOT / "vbcp-numdate" / name).read_bytes()) == sha
+
+
+def test_fulltext_screen_fires_on_values_not_templates():
+    spec = importlib.util.spec_from_file_location("pii_screen", ROOT.parent / "audits" / "pii_fulltext" / "screen.py")
+    screen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(screen)
+    synth = "Ông Nguyễn Văn An, sinh ngày 12/03/1985, CCCD số 079203000001, thường trú tại thôn 3, xã An Phú"
+    hits = screen.screen_text(synth)  # synthetic person
+    assert set(hits) == {"id_number", "birth_date", "residence"}
+    assert all("079203000001" not in s and "12/03/1985" not in s for v in hits.values() for s in v)
+    assert screen.screen_text("Họ và tên: ........ Ngày sinh: ........ Nơi thường trú: ..........") == {}
+    assert screen.screen_text("Căn cứ Luật Căn cước số 26/2023/QH15") == {}
+    assert set(screen.screen_text("Quyết định cho nhập quốc tịch Việt Nam đối với 12 người")) == {"person_status"}

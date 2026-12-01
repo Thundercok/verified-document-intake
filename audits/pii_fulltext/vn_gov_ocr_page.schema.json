@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verified-document-intake:vn-gov-ocr-page-v1",
+  "title": "Vietnamese government OCR benchmark page",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["record_version", "document_id", "page_number", "split", "provenance", "strata", "image", "gold", "review"],
+  "properties": {
+    "record_version": {"const": "vn-gov-ocr-v1"},
+    "document_id": {"type": "string", "minLength": 1, "pattern": "^[a-zA-Z0-9_-]+$"},
+    "page_number": {"type": "integer", "minimum": 1},
+    "split": {"enum": ["development", "validation", "locked_test"]},
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_family", "rights_status", "source_document_sha256"],
+      "properties": {
+        "source_family": {"type": "string", "minLength": 1},
+        "source_url": {"type": ["string", "null"], "format": "uri"},
+        "collection_date": {"type": ["string", "null"], "format": "date"},
+        "rights_status": {"enum": ["public_domain_verified", "licensed_for_benchmark", "private_restricted"]},
+        "license": {"type": ["string", "null"]},
+        "source_document_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "strata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issuer_level", "document_type", "year_band", "image_source", "quality", "skew", "stamps_or_seals", "has_tables", "page_position"],
+      "properties": {
+        "issuer_level": {"enum": ["central", "provincial", "district_local", "other", "unknown"]},
+        "document_type": {"type": "string", "minLength": 1},
+        "year_band": {"enum": ["pre_2000", "2000_2009", "2010_2019", "2020_plus", "unknown"]},
+        "image_source": {"enum": ["born_digital_render", "archival_scan", "photocopy", "phone_photo", "other", "unknown"]},
+        "quality": {"enum": ["clean", "degraded", "unknown"]},
+        "skew": {"enum": ["none_or_minor", "moderate", "severe", "unknown"]},
+        "stamps_or_seals": {"type": "boolean"},
+        "has_tables": {"type": "boolean"},
+        "page_position": {"enum": ["first", "middle", "last", "annex", "single_page", "unknown"]}
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "width", "height", "color_mode"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "color_mode": {"enum": ["gray", "rgb", "rgba"]}
+      }
+    },
+    "gold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transcription", "critical_fields"],
+      "properties": {
+        "transcription": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text", "lines"],
+          "properties": {
+            "text": {"type": "string"},
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["line_id", "reading_order", "polygon", "text", "legibility"],
+                "properties": {
+                  "line_id": {"type": "string", "minLength": 1},
+                  "reading_order": {"type": "integer", "minimum": 0},
+                  "polygon": {"$ref": "#/$defs/polygon"},
+                  "text": {"type": "string"},
+                  "legibility": {"enum": ["legible", "partially_legible", "unreadable", "ignore"]}
+                }
+              }
+            }
+          }
+        },
+        "critical_fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field_name", "present", "values"],
+            "properties": {
+              "field_name": {"enum": ["document_number", "issue_date", "legal_citation", "issuer", "signer", "amount", "effective_date", "other"]},
+              "present": {"type": "boolean"},
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["text", "evidence_line_ids"],
+                  "properties": {
+                    "text": {"type": "string", "minLength": 1},
+                    "evidence_line_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["table_id", "polygon", "cells"],
+            "properties": {
+              "table_id": {"type": "string", "minLength": 1},
+              "polygon": {"$ref": "#/$defs/polygon"},
+              "cells": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["row", "column", "row_span", "column_span", "text", "polygon"],
+                  "properties": {
+                    "row": {"type": "integer", "minimum": 0},
+                    "column": {"type": "integer", "minimum": 0},
+                    "row_span": {"type": "integer", "minimum": 1},
+                    "column_span": {"type": "integer", "minimum": 1},
+                    "text": {"type": "string"},
+                    "polygon": {"$ref": "#/$defs/polygon"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transcription_status", "primary_reviewer_ref", "reviewed_at", "second_review_status"],
+      "properties": {
+        "transcription_status": {"enum": ["pending", "reviewed", "adjudicated"]},
+        "primary_reviewer_ref": {"type": ["string", "null"]},
+        "reviewed_at": {"type": ["string", "null"], "format": "date-time"},
+        "second_review_status": {"enum": ["not_sampled", "pending", "agrees", "disagrees", "adjudicated"]},
+        "adjudicator_ref": {"type": ["string", "null"]}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "polygon": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "array",
+        "prefixItems": [{"type": "number", "minimum": 0}, {"type": "number", "minimum": 0}],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+      }
+    }
+  }
+}
