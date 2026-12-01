@@ -26,6 +26,7 @@ dev = [
     "pypdf>=5.0.0",
     "pytest>=8.3.0",
     "ruff>=0.8.0",
+    "scipy>=1.13.0",
 ]
 vlm = [
     "mlx-vlm>=0.8.1",
