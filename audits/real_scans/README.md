@@ -360,6 +360,46 @@ ground truth.
     Bộ GTVT cluster) or "XÁC THỰC HỢP NHẤT VĂN BẢN" (1), which `AUTH7_RE` misses (8 in batches
     1–11); 2 had the block and were rejected. Neither is changed in v12.
 
+19. **v12 on a twelfth batch: coverage met at 77.4%, but not certified, one accept short, with one
+    wrong accept that all three readers share (pre-registered, PREREG.md,
+    [RESULTS_v12.md](RESULTS_v12.md)).** 500 documents not seen before (listing dates December
+    2023 to July 2024). No person took part. v12 accepts 387 (**77.4%**, 95% interval 73.5–80.8% →
+    **met**), **1 wrong** against the page, upper bound 1.2% → **GO**; certificate p = 0.100 →
+    **not certified**: with one error it needs ≥ 388 accepts and has 387. v11 on the same documents
+    is identical, document for document: **rule H fired 0 times**, since the batch had no dropped
+    Đ, so H is still untested out of sample. Rule G removed 3 correct accepts and caught 0; rule B
+    removed 0.
+    **The error (id 1042)** is the one PREREG v12 named in advance. The handwritten "337/QĐ-BTC"
+    has a middle digit with a closed lower bowl; Vision, Qwen and Gemma all read 357. The page-2
+    appendix line "Kèm theo Quyết định số 337/QĐ-BTC ngày 27 tháng 02 năm 2024", the listing and
+    the PDF's file name all say 337. A fourth reader of the same pixels would face the same loop;
+    the appendix line is a second writing of the number, which is what v13 uses.
+    **Where the accepts came from.** Page 1 355 (1 wrong), damaged date line 3, block 16, last
+    page 13. **VBHN 16 of 30 (53.3%)**; everything else 78.9%. Scans 75.6% of 418; text-layer PDFs
+    86.6% of 82.
+    **Truth.** Five accepts disagreed with the listing; four are listing faults (three leading
+    zeros the page does not print, one underscore for a hyphen) and 1042 is the error. Blind spot
+    check of 132 (16 block, 13 last page, 3 damaged date line, 100 random page-1): 0 mismatches,
+    negative control 132 of 132. Unlike batch 11, the handwritten numbers in the sample were not
+    re-read zoomed, because the plain reads agreed. The reader is the agent that built v12.
+    Vision alone: number 84.8%, date 84.4%, both 77.6%. The format checks let 58 of 446 wrong reads
+    through (upper bound 15.9%). The signer title under the seal is read less often after dropout
+    (38 → 37 of 59): §2 KILL for the third batch in a row.
+
+20. **v13 pre-registered: the document's own number, written again on a later page, as a veto;
+    in-sample only, fitted twice to one error, and it can check one accept in seven.** (2026-12-01;
+    PREREG.md, "Thirteenth batch".) Rule R reads the full text of pages 2 to last (text layer, or
+    Vision at 200 dpi) and drops an accept when a mention "số N/<tail> ngày …" has its tail and date
+    but another leading number, and none has its own. **The first version of R missed 1042**, the
+    error it was written for: Vision read the appendix line as "ơ:Ouyết định số 337QĐ-BTC ngày 27 …",
+    losing "(Kèm theo" and the slash. The frozen version needs neither, and needs the date instead.
+    On batches 1–8 and 12 (2,783 v12 accepts) R removes 1042 and 6 correct accepts (0.2%): four
+    mentions Vision misread ("84" for 2843) and two same-day siblings (TT 33 beside 37). Of six wrong
+    reads of earlier versions that have full text it removes two, 1042 and batch 7's 2491 → 249.
+    **Only 387 of 2,783 accepts (13.9%) have a dated self-mention**, so R leaves 86% of accepts as
+    exposed to a shared misread as before. Batches 9–11 were not measured when v13 was frozen.
+    `insample13.py` rebuilds the table from the files on disk.
+
 **What this means for the plan.** Printed administrative documents are within reach of Apple
 Vision, but their key fields carry handwriting or an overlay, and Vision's misreads there are
 plausible numbers. The design that holds up is the one the verifier already assumes: compare
@@ -490,4 +530,17 @@ VBCP_DIR=data/private/vbcp11 uv run python audits/real_scans/run_scans.py --skip
 VBCP_DIR=data/private/vbcp11 uv run python audits/real_scans/run_scans.py --skip-ocr --spot11
 #   prints id:where; read the header band, auth7.png, or the header band and last page blind
 VBCP_DIR=data/private/vbcp11 uv run python audits/real_scans/run_scans.py --skip-ocr --confirm11 --md audits/real_scans/RESULTS_v11.md
+# twelfth batch (v12): as for batch 11; run_scans.py stops if a page-1 accept lacks a Gemma read
+VBCP_DIR=data/private/vbcp12 uv run python audits/real_scans/run_scans.py --skip-ocr --to-adjudicate11
+VBCP_DIR=data/private/vbcp12 uv run python audits/real_scans/run_scans.py --skip-ocr --spot12
+VBCP_DIR=data/private/vbcp12 uv run python audits/real_scans/run_scans.py --skip-ocr --confirm12 --md audits/real_scans/RESULTS_v12.md
+# thirteenth batch (v13): as for batch 12, then the full text of every multi-page v12 accept
+swiftc -O audits/pii_fulltext/fulltext.swift -o audits/pii_fulltext/work/fulltext
+VBCP_DIR=data/private/vbcp13 uv run python audits/real_scans/run_scans.py --skip-ocr --fulltext-paths13 > ft_jobs.tsv
+audits/pii_fulltext/work/fulltext --dpi 200 --jobs 6 < ft_jobs.tsv > data/private/vbcp13/fulltext.jsonl
+VBCP_DIR=data/private/vbcp13 uv run python audits/real_scans/run_scans.py --skip-ocr --to-adjudicate11
+VBCP_DIR=data/private/vbcp13 uv run python audits/real_scans/run_scans.py --skip-ocr --spot13
+VBCP_DIR=data/private/vbcp13 uv run python audits/real_scans/run_scans.py --skip-ocr --confirm13 --md audits/real_scans/RESULTS_v13.md
+# rule R's in-sample table, from each batch's scan_rows.json and fulltext.jsonl
+uv run python audits/real_scans/insample13.py 1 2 3 4 5 6 7 8 9 10 11 12
 ```

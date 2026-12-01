@@ -678,3 +678,93 @@ that built v12; it sees an image and nothing else.
 **Bars (unchanged).** Primary: v12. GO if the Clopper-Pearson 95% upper bound on wrong accepts is
 ≤ 3%, KILL if > 5%. Certificate at α = 1%, δ = 0.1, with at least 230 accepts. Coverage bar 70%, with
 its Wilson interval. v11 is reported alongside (`--confirm12`). Batches are never pooled.
+
+## Thirteenth batch (v13) (written 2026-12-01, before listing or downloading it)
+
+v12 on batch 12: 387 of 500 accepted (77.4%, bar met), 1 wrong against the page, upper bound 1.2%,
+certificate p = 0.100, **not certified, one accept short** (one error needs ≥ 388). Rule H fired 0
+times; v12 = v11 on every document. The error (id 1042) is the risk PREREG v12 named: a handwritten
+"337/QĐ-BTC" read as 357 by Vision, Qwen and Gemma alike. Page 2 writes the number again: "(Kèm theo
+Quyết định số 337/QĐ-BTC ngày 27 tháng 02 năm 2024 của Bộ Tài chính)".
+
+v13 (`mentions13`, `apply_r`, `fulltext_missing`) is v12 with one rule, R, that only removes accepts,
+run after rule H:
+- **R.** An accept is dropped when the full text of pages 2 to last has a mention "số N/<tail> ngày d
+  tháng m năm y" whose tail (Đ folded to D, letters, digits and "/" only) and date equal the accept's,
+  and no such mention has the accept's leading number. The date must follow the number; a mention
+  with no number ("số /QĐ-BTP") or no date is ignored. The "/" may be missing when the tail starts with
+  a letter.
+- **Full text.** Each page's PDF text layer when it reads as Vietnamese, else Apple Vision at 200 dpi
+  (`audits/pii_fulltext/fulltext.swift`, as used for the full-text screen of batches 1–8), in
+  `<VBCP_DIR>/fulltext.jsonl`. `run_scans.py --fulltext-paths13` lists every multi-page v12 accept;
+  `--confirm13` and `--spot13` stop if one of them has no full text (`fulltext_missing`).
+
+**R was fitted twice to the error it targets, and says so.** The first version required "kèm theo"
+before the number and a "/" after it. Vision read 1042's appendix line as "ơ:Ouyết định số 337QĐ-BTC
+ngày 27 tháng 02 năm 2024", losing "(Kèm theo" at the margin and the slash, so that version **kept
+1042**: it missed the one error it was written for. R as frozen drops "kèm theo", makes the slash
+optional and requires the date instead. Catching 1042 is by construction, twice over. A date arm (same
+number and tail, another date) was tried and left out: on batches 1–8 it removed 4 correct accepts and
+no wrong read of any version.
+
+In-sample (batches 1–8 and 12, 3,726 documents; truth = listing except `adjudication.json`), from
+each batch's `scan_rows.json` and `fulltext.jsonl` by `audits/real_scans/insample13.py`, which is in
+the repository so that this table can be rebuilt (PREREG v11's could not):
+
+| batch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 12 | all |
+|---|---|---|---|---|---|---|---|---|---|---|
+| v12 accepted | 86.5% | 87.6% | 80.3% | 81.4% | 68.4% | 65.8% | 74.0% | 67.8% | 77.4% | 2,783 |
+| v13 accepted | 86.5% | 87.0% | 80.0% | 81.0% | 68.4% | 65.8% | 74.0% | 67.4% | 77.2% | 2,776 |
+| accepts R can check (a dated mention with their tail and date) | 13% | 8% | 4% | 10% | 21% | 19% | 14% | 16% | 16% | 387 (13.9%) |
+
+- Wrong against the page: v12 1 (id 1042), v13 0. Removed by R: 7, of which 1 wrong (1042) and **6
+  correct** (0.2% of 2,783): 3 where Vision dropped or changed a digit of the mention ("84" for 2843,
+  "171" for 1471, "32" for 321), 1 where the mention reads 1741 for the accepted 1743, and 2 where the
+  mention is a **sibling issued the same day** by the same issuer (33/2026/TT-BCT beside 37; 158/2025/
+  NĐ-CP beside 159). Siblings cost coverage, never an error.
+- Wrong reads of earlier versions (v4–v11) with full text: 6; R removes 2. One is 1042. The other is
+  **batch 7's "2491" read as 249 by both engines** (page 2: "Kèm theo Quyết định số 2491 /QĐ-TTg ngày 14
+  tháng 11 năm 2025"), which R was not written for; it is still in-sample. The other four (2023, 1279,
+  2673, 2645) have no dated mention to compare with.
+- **Not measured: batches 9–11.** Their full text (Vision, about 7 hours) was still running when this
+  section was frozen. It will be reported with batch 13's results as an in-sample addendum; R will not
+  change because of it.
+- **Error risk, stated before the run:** R checks only the **13.9% of accepts** whose later pages
+  repeat their number and date (Prime Minister's documents 130 of 756, 17%; the rest 257 of 2,027,
+  13%; 499 accepts are single-page). A misread all three readers share on any other document still
+  passes, and one such error needs ≥ 388 accepts. R also trusts Vision's read of the mention: a mention misread into the
+  accept's own wrong number would hide the error.
+- **Coverage risk:** R costs 0.2 points in-sample. Batch 12 under v13 would have been 386 accepts, 0
+  wrong, certified; with one error a batch needs ≥ 388, so R's cost makes that harder by about one
+  accept. VBHN scans still have no block search, and `AUTH7_RE` still misses "XÁC NHẬN VĂN BẢN HỢP NHẤT"
+  and "XÁC THỰC HỢP NHẤT VĂN BẢN" (8 documents in batches 1–11); neither is changed in v13.
+
+v13 is frozen as of the commit that adds this section: `run_scans.py`, `third_reader.py`,
+`vision_boxes.swift`, `issuer_codes9.txt`, `passed_prompt.txt`, `header_prompt.txt`, `vlm_ocr.py`,
+`audits/pii_fulltext/fulltext.swift`, Qwen3.5-4B (MLX 4-bit) at 1240 px, and `gemma4:e4b` as served by
+the local ollama (model id eb2177adf764). Only input paths may change.
+
+**Data.** Batch 12's eligible list (`data/private/vbcp12/dl_list.tsv`) after the last entry
+downloaded for batch 12 (listing index > 1084, 204 entries), then vanban.chinhphu.vn listing pages
+216 onward, fetched after this commit, in listing order, without numbers already in batches 1–12:
+first PDF at most 5 MB, until 500 PDFs are downloaded (`data/private/vbcp13`). Qwen reads every
+`head_small.png`, every `auth7_small.png` and the `plast_small.png` of every document `--passed-paths`
+lists; Gemma reads the `num.png` of every document `--gemma-paths11` lists; `fulltext.swift` reads
+every document `--fulltext-paths13` lists. `run_scans.py` refuses to score if a Gemma read or a full
+text is missing. The listing fetcher used for batches 11 and 12 is not in the repository; the one
+written for batch 13 will be.
+
+**Truth: the page, read blind, with no person involved.** As batch 12. All reads are by the agent
+that built v13; it sees an image and nothing else.
+- Every v11 or v9 accept that disagrees with the listing (`--to-adjudicate11`; v13's accepts are a
+  subset of v12's, and v12's of v11's) is read from the image the accept came from and written to
+  `adjudication.json`. If the image cannot be read with certainty, the listing stands.
+- Spot check (`--spot13`): every v13 accept from the block, the last page or a damaged date line that
+  agrees with the listing, and 100 v13 accepts from page 1 that agree with it, drawn by
+  `random.Random(20261205).sample`; read and checked as batch 12, with the same negative control.
+  Every handwritten number or day in the sample is re-read zoomed before it is compared (batch 12
+  skipped this when the plain reads agreed).
+
+**Bars (unchanged).** Primary: v13. GO if the Clopper-Pearson 95% upper bound on wrong accepts is
+≤ 3%, KILL if > 5%. Certificate at α = 1%, δ = 0.1, with at least 230 accepts. Coverage bar 70%, with
+its Wilson interval. v12 and v11 are reported alongside (`--confirm13`). Batches are never pooled.
