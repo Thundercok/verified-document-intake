@@ -2385,6 +2385,8 @@ dev = [
     { name = "pypdf" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 vlm = [
     { name = "mlx-vlm" },
@@ -2405,6 +2407,7 @@ dev = [
     { name = "pypdf", specifier = ">=5.0.0" },
     { name = "pytest", specifier = ">=8.3.0" },
     { name = "ruff", specifier = ">=0.8.0" },
+    { name = "scipy", specifier = ">=1.13.0" },
 ]
 vlm = [{ name = "mlx-vlm", specifier = ">=0.8.1" }]
 
