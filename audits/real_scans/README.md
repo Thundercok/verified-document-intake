@@ -535,6 +535,9 @@ VBCP_DIR=data/private/vbcp12 uv run python audits/real_scans/run_scans.py --skip
 VBCP_DIR=data/private/vbcp12 uv run python audits/real_scans/run_scans.py --skip-ocr --spot12
 VBCP_DIR=data/private/vbcp12 uv run python audits/real_scans/run_scans.py --skip-ocr --confirm12 --md audits/real_scans/RESULTS_v12.md
 # thirteenth batch (v13): as for batch 12, then the full text of every multi-page v12 accept
+#   listing: pages 216-250 walked by postback (1 req/s), numbers in batches 1-12 dropped; then the list
+uv run python audits/real_scans/fetch_listing.py 216 250 data/private/vbcp13/new_docs.json --exclude data/private/vbcp data/private/vbcp{2,3,4,5,6,7,8,9,10,11,12}
+uv run python audits/real_scans/build_dl13.py   # docs.json and dl_list.tsv; download the first 500 at 1 req/s
 swiftc -O audits/pii_fulltext/fulltext.swift -o audits/pii_fulltext/work/fulltext
 VBCP_DIR=data/private/vbcp13 uv run python audits/real_scans/run_scans.py --skip-ocr --fulltext-paths13 > ft_jobs.tsv
 audits/pii_fulltext/work/fulltext --dpi 200 --jobs 6 < ft_jobs.tsv > data/private/vbcp13/fulltext.jsonl
