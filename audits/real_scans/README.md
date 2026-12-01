@@ -400,6 +400,41 @@ ground truth.
     exposed to a shared misread as before. Batches 9–11 were not measured when v13 was frozen.
     `insample13.py` rebuilds the table from the files on disk.
 
+21. **v13 on a thirteenth batch: coverage met at 71.8% and certified with 0 wrong, but rule R met
+    no error to catch and removed one correct accept (pre-registered, PREREG.md,
+    [RESULTS_v13.md](RESULTS_v13.md)).** 500 documents not seen before (listing dates October 2023
+    to February 2024). No person took part. v13 accepts 359 (**71.8%**, 95% interval 67.7–75.6% →
+    **met**, but the interval reaches below the bar), **0 wrong** against the page, upper bound
+    0.8% → **GO**; certificate p = 0.027 → **certified**. v12 and v11 on the same documents: 360,
+    0 wrong, certified. **The batch held no misread shared by the readers, so R is still untested
+    out of sample on the error it was written for.**
+    **R's one removal (id 1335, 1676/QĐ-TTg) is correct.** The 89-page decision repeats its
+    handwritten number on the appendix pages; Vision read those mentions as 116, 67, 18, 17 and 167,
+    never 1676, so no mention carried the accept's own number. This is the risk PREREG v13 named
+    from the other side: R trusts Vision's read of the mention, and a handwritten mention costs
+    coverage. R had a dated self-mention to check for 71 of 360 accepts (19.7%). Rule G removed 6
+    correct accepts and caught 0; rule B removed 1 correct; **rule H fired 0 times**, the second batch
+    in a row, so H is still untested out of sample.
+    **Where the accepts came from.** Page 1 322, damaged date line 7, block 21, last page 9, all
+    correct. **VBHN 21 of 46 (45.7%)**; everything else 74.4%. Scans 71.8% of 415; text-layer PDFs
+    71.8% of 85.
+    **Truth.** Three accepts disagreed with the listing, all listing faults: "30/2024/TT-BGDĐT" where
+    the page prints 2023, "09/VBHN-BTNMT" where it prints 9, and 08/11 where the printed day is 09.
+    Blind spot check of 135 (19 block, 9 last page, 7 damaged date line, 100 random page-1, seed
+    20261205): 0 mismatches, negative control 135 of 135. Every handwritten number or day in the
+    sample (37) was re-read zoomed at native resolution before the listing was opened, as in batch 11
+    and unlike batch 12. The reader is the agent that built v13.
+    Vision alone: number 80.2%, date 79.2%, both 72.0%. The format checks let 72 of 432 wrong reads
+    through (upper bound 19.9%). Red dropout costs 0 points and the signer title is read as often
+    after dropout as before (34 of 46): §2 GO, after three KILLs.
+    **In-sample addendum, batches 9–11** (promised by PREREG v13; R unchanged). With their full text
+    (3,161 of 3,161 multi-page accepts over batches 1–12) R removes 2 more accepts, both correct
+    (batch 10 id 859, 14/2024/TT-BTP; batch 11 id 173, 11/2024/TT-BTP), and catches 0 errors: it
+    removes neither batch 9's "02" → 62 nor batch 11's BGDDT (R folds Đ to D, so it cannot see the
+    second). Over batches 1–12: 9
+    removed, 1 wrong (1042), **8 correct (0.2% of 3,946)**; of 8 earlier wrong reads with full text,
+    R removes 2 (1042 and batch 7's 2491).
+
 **What this means for the plan.** Printed administrative documents are within reach of Apple
 Vision, but their key fields carry handwriting or an overlay, and Vision's misreads there are
 plausible numbers. The design that holds up is the one the verifier already assumes: compare
@@ -461,6 +496,8 @@ diacritics, and the third reader is the cheapest check left for both.
   Gemma to catch. Its digit folds ("†", "‡", "T" → 7, "H" → 4, "g" → 9) were set on batches 1–9;
   Gemma's other spellings ("165x", "15.16" on batch 10) make G abstain, which costs coverage but
   not risk.
+- **Rule H and rule R against a real error out of sample.** Batches 12 and 13 had no dropped Đ for
+  H; batch 13 had no shared misread for R, whose only out-of-sample removal was a correct accept.
 - **The body text.** Only the header and the signer block were read.
 
 ## Reproduce
