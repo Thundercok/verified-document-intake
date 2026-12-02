@@ -435,6 +435,37 @@ ground truth.
     removed, 1 wrong (1042), **8 correct (0.2% of 3,946)**; of 8 earlier wrong reads with full text,
     R removes 2 (1042 and batch 7's 2491).
 
+22. **A second reader of the truth: one page, batch 12 id 1042, gives batch 12 two verdicts
+    (pre-registered, PREREG.md, "Second reader of the truth").** Every "wrong against the page" in
+    batches 4–13 rested on one reader, the agent that built each version. Two fresh Sonnet
+    subagents (92 pages each), given only opaque images, re-read 184 pages: all 23 adjudications,
+    the 2 wrong accepts not adjudicated, the 9 accepts whose file name differs, and 15 random
+    spot-check pages per batch. 181 of 184 equal the scoring truth (spot checks 148 of 150, Wilson
+    95% 95.3–99.6%); 172 of 173 equal the first reader (96.8–99.9%); negative control 0 of 184.
+    **Third read.** The first one was thrown out: its prompt gave "3?/2024/QĐ-UBND" as an example,
+    the second reader's own read of batch 10 id 1060, and one Opus subagent read all three items.
+    The redo was written into PREREG first, with the first run's reads known: three fresh Opus
+    subagents, one item each. Their logs show 12 image reads and one write each, no other file.
+    It dropped two instruction lines about block and last-page images, which these items do not
+    have; PREREG did not list that change. The redo gave the same three reads as the first run.
+    **Result.** Batch 10 id 1060: 37, truth stands. Batch 4 id 353: the listing's Cyrillic "Р" is
+    corrected to Latin; scoring already counted the page's reading as right, so no verdict moves.
+    **Batch 12 id 1042: 357 in both the second and the third read.** The first reader had called the
+    handwritten middle digit uncertain and took 337 from the appendix line on page 2, which the
+    listing and the file name ("337-btc") match; the new readers saw page 1 only. **By the rule: 0
+    wrong in 387, upper bound 0.8%, p = 0.020, certified (8 of 10 batches). By the original truth:
+    1 wrong, upper bound 1.2%, p = 0.100, not certified (7 of 10).** Both are GO. Neither verdict is
+    claimed alone: the rule removes an error in the system's favour, and it did not foresee a
+    document whose two mentions of its number disagree. All readers are Claude, so a misread they
+    share is not bounded.
+    **The git history does not prove the order.** This section of PREREG, its redo rules and these
+    results were committed together, so that the rules came first rests on the session log only.
+    **File names.** Over 3,517 primary accepts in batches 4–13 whose PDF file name starts with
+    digits, the file name differs from the accept on 13: all 4 wrong accepts with a wrong leading
+    number and 9 accepts scored right (3 of them file names that start with a year). It cannot see
+    the 2 Đ/D errors. Seen in-sample, so it is a candidate veto for a later version, not a result.
+    (Counted with 1042 = 337; with 357 it is 3 wrong and 10 right.)
+
 **What this means for the plan.** Printed administrative documents are within reach of Apple
 Vision, but their key fields carry handwriting or an overlay, and Vision's misreads there are
 plausible numbers. The design that holds up is the one the verifier already assumes: compare
