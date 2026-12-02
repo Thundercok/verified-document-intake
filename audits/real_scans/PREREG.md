@@ -847,3 +847,61 @@ becomes 357 and batch 12 is rescored; both verdicts are reported side by side, n
 claim, with the note that the second and third readers saw page 1 only. If the third read has a "?"
 in the disputed digit, no two reads agree and 337 stands. A glyph-only correction (id 353) is counted
 as a truth correction even if no verdict moves.
+
+## Fourteenth batch (v13 again) (written 2026-12-02, before downloading it)
+
+v13 on batch 13: 359 of 500 accepted (71.8%), 0 wrong, upper bound 0.8%, certified (p = 0.027). Rule R
+met no error there. This batch repeats v13 on new documents; **there is no v14**. A veto on the PDF
+file name was planned and dropped before it was written: the file name's first number equals the
+listing's on 4,855 of 4,869 documents of batches 4–13 (99.7%), and the listing is the truth used in
+scoring, so the veto would use the answer key.
+
+**System.** v13 as frozen in commit 594af42: `run_scans.py`, `third_reader.py`, prompts, models and
+settings listed there, byte for byte. `run_scans.py` has not changed since that commit and will not
+before scoring. `--confirm13` and `--spot13` are used as they are, so the report's heading says
+"Thirteenth batch" and the spot check uses seed 20261205 again.
+
+**Data.** Batch 13's eligible list after the last entry downloaded for it (index > 1662): 696
+entries, none with a number scored in batches 1–13 (`build_dl14.py`), listing dates 31/10/2023 back
+to 28/03/2023, in listing order, until 500 PDFs are downloaded (`data/private/vbcp14`). No PDF of it
+has been opened. Listing metadata was seen: dates, sizes, and the counts by type of the first 560
+entries (141 TT, 123 QĐ, 86 VPCP, 49 CĐ, 38 NĐ, 29 TB, 28 NQ, 25 VBHN, 19 TTg, 10 QH15, …). The
+pipeline is batch 13's (Qwen, Gemma, full text, in that order).
+
+**Truth, first reader.** As batch 13: the listing, except `adjudication.json` and hidden errors found
+in the spot check, read blind by the agent that built v13; if the image cannot be read with certainty
+the listing stands. Handwritten numbers and days in the sample are re-read zoomed before comparison.
+
+**Second reader (new, fixed now).** Each v13 accept that (a) disagrees with the listing, or (b) has a
+file name whose first digit run differs from its leading number, goes to a fresh Opus subagent, one
+document each, with the prompt of `second_reader_prompt.txt` word for word. It gets the page-1 header
+(`head.png` rows 15–65%), the block or last-page image if the accept came from there, and the top half
+of every later page that holds a dated mention of the number with the accept's tail and date
+(`mentions13`), as tiles enlarged 3×. It is not given the listing, the file name, the engines' reads
+or the first reader's read. Its tool log is checked; a reader that opens another file is thrown out
+and replaced, and that is reported. Where it disagrees with the truth, a second fresh Opus subagent
+reads the same images and two of three reads decide. One run; nothing is re-run because of its result.
+
+**When reads or mentions disagree (batch 12's gap).** The batch gets two verdicts only if a page is
+left in doubt: (i) two of three reads contradict the truth, or (ii) the document writes its own
+number twice with different leading numbers (the second reader's "other" field). **The primary verdict
+is then the one with more wrong accepts**; the other is reported beside it. A change of truth that
+removes an error can therefore never make the primary verdict better.
+
+**Bars (unchanged).** Primary: v13. GO if the Clopper-Pearson 95% upper bound on wrong accepts is
+≤ 3%, KILL if > 5%. Certificate at α = 1%, δ = 0.1, with at least 230 accepts. Coverage bar 70%, with
+its Wilson interval. v12 and v11 alongside. Batches are never pooled.
+
+**What counts as a repeat.** "v13 repeats" only if this batch is GO, certified and meets the coverage
+bar. Any miss is reported as a failure to repeat, whatever batch 13 showed.
+
+**Risks, stated before the run.**
+- Coverage: batch 13's interval (67.7–75.6%) reaches below the bar, and these documents are older.
+- Certificate: with 0 errors 230 accepts are enough; with one error it needs ≥ 388 (77.6%), more
+  than batch 13 gave. One error means not certified unless coverage jumps.
+- R will probably stay untested: batches 4–13 held 4 accepts with a wrong leading number in 3,572,
+  so about 0.4 is expected here, and R could check 19.7% of accepts on batch 13. A batch
+  with no error for R to catch says nothing about R; R's removals are reported, right and wrong.
+- All readers of the truth are Claude. No bound is claimed for errors they share.
+- The second reader's items are chosen by disagreement, so it cannot find errors hidden in accepts
+  that agree with the listing; the spot check is the only check on those.

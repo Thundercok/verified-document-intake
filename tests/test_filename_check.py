@@ -28,3 +28,12 @@ def test_check_flags_only_differences():
     n, named, differ = F.check(rows, docs, "v12")
     assert (n, named) == (3, 2)
     assert [(x["id"], x["ok_page"]) for x in differ] == [(0, False)]
+
+
+def test_listing_agreement_counts_only_documents_with_both_numbers():
+    docs = [
+        {"pdfs": ["a/337-btc.pdf"], "number": "337/QĐ-BTC"},
+        {"pdfs": ["a/2696-ttg.pdf"], "number": "2629/QĐ-TTg"},
+        {"pdfs": ["a/nd-cp.pdf"], "number": "5/NĐ-CP"},
+    ]
+    assert F.listing_agreement([{"id": 0}, {"id": 1}, {"id": 2}], docs) == (2, 1)

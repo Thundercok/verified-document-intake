@@ -463,7 +463,10 @@ ground truth.
     **File names.** Over 3,517 primary accepts in batches 4–13 whose PDF file name starts with
     digits, the file name differs from the accept on 13: all 4 wrong accepts with a wrong leading
     number and 9 accepts scored right (3 of them file names that start with a year). It cannot see
-    the 2 Đ/D errors. Seen in-sample, so it is a candidate veto for a later version, not a result.
+    the 2 Đ/D errors. Seen in-sample, and not usable as a veto in a certified version: on 4,855 of 4,869
+    documents of batches 4–13 (99.7%) the file name's first number equals the listing's, which is the
+    truth used in scoring, so such a veto would use the answer key. For the same reason the listing and
+    the file name are one witness for 337 on id 1042, not two; the appendix line on page 2 is the other.
     (Counted with 1042 = 337; with 357 it is 3 wrong and 10 right.)
 
 **What this means for the plan.** Printed administrative documents are within reach of Apple
