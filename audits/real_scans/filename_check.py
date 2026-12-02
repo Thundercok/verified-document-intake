@@ -44,6 +44,13 @@ def check(rows: list[dict], docs: list[dict], key: str) -> tuple[int, int, list[
     return len(acc), named, differ
 
 
+def listing_agreement(rows: list[dict], docs: list[dict]) -> tuple[int, int]:
+    """(scored documents with a number in both the listing and the file name, the ones that differ)."""
+    pairs = [(file_number(docs[x["id"]]["pdfs"][0]), docs[x["id"]]["number"]) for x in rows]
+    pairs = [(f, lead(n)) for f, n in pairs if f is not None and re.match(r"\d", n)]
+    return len(pairs), sum(f != n for f, n in pairs)
+
+
 def main() -> None:
     for b in map(int, sys.argv[1:]):
         d = batch_dir(b)
@@ -54,6 +61,8 @@ def main() -> None:
         caught = sum(x["ok_page"] is False for x in differ)
         print(f"batch {b}: {n} accepts, {named} with a file-name number, {len(differ)} differ "
               f"({caught} of {wrong} wrong accepts)")
+        both, off = listing_agreement(rows, docs)
+        print(f"  file name against the listing's own number: {both} documents, {off} differ")
         for x in differ:
             print(f"  id {x['id']}: accept {x['accept']}, file {x['file']}, "
                   f"{'WRONG' if x['ok_page'] is False else 'scored right'}")

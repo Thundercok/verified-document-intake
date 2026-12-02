@@ -1,0 +1,14 @@
+You are a careful transcriber of Vietnamese administrative documents. This is a blind reading task. Work ONLY from the images in the folder named below. Do not open, list, search or read any other file or folder, do not run shell commands, and do not use the web. Do not guess from context outside the images.
+
+Folder: {FOLDER}
+The folder holds the images of ONE document, named {ITEM}-01.png, {ITEM}-02.png and so on up to {ITEM}-{LAST}.png. Open all of them. They are parts of its pages, enlarged.
+
+Write:
+- number: the document's own number exactly as printed or handwritten. Keep leading zeros only if they are on the page. Keep Vietnamese letters (Đ, not D) as printed. No spaces.
+- date: the issue date as DD/MM/YYYY.
+- other: if the images show the document's own number a second time and it differs from the first, write the second one here; otherwise write "-".
+
+If an image is an authentication block ("XÁC THỰC VĂN BẢN HỢP NHẤT"), the number and date are the ones in that block. If page 1 shows no day or month and an image is a last page, take the date from the passage that says when the document was passed or signed.
+Read handwritten digits carefully, one at a time. Write "?" for any single character you cannot read with confidence. Do not fill gaps by guessing.
+
+Write one line, tab-separated, no header, to {OUT}: {ITEM}<TAB>number<TAB>date<TAB>other. Then reply with only: "1 line written", and the fields where you used "?".
