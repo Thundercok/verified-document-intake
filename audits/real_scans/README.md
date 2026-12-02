@@ -419,7 +419,7 @@ ground truth.
     correct. **VBHN 21 of 46 (45.7%)**; everything else 74.4%. Scans 71.8% of 415; text-layer PDFs
     71.8% of 85.
     **Truth.** Three accepts disagreed with the listing, all listing faults: "30/2024/TT-BGDĐT" where
-    the page prints 2023, "09/VBHN-BTNMT" where it prints 9, and 08/11 where the printed day is 09.
+    the page prints 2023, "9/VBHN-BTNMT" where it prints 09 (written the other way round here until 2026-12-02), and 08/11 where the printed day is 09.
     Blind spot check of 135 (19 block, 9 last page, 7 damaged date line, 100 random page-1, seed
     20261205): 0 mismatches, negative control 135 of 135. Every handwritten number or day in the
     sample (37) was re-read zoomed at native resolution before the listing was opened, as in batch 11
@@ -468,6 +468,48 @@ ground truth.
     truth used in scoring, so such a veto would use the answer key. For the same reason the listing and
     the file name are one witness for 337 on id 1042, not two; the appendix line on page 2 is the other.
     (Counted with 1042 = 337; with 357 it is 3 wrong and 10 right.)
+
+23. **v13 on a fourteenth batch: it did not repeat. One accept is wrong and the certificate fails
+    (pre-registered before download, PREREG.md, "Fourteenth batch",
+    [RESULTS_v13_b14.md](RESULTS_v13_b14.md); the heading in that file says "Thirteenth batch"
+    because the script was not touched).** 500 documents not seen before (listing dates June to October 2023).
+    v13 accepts 382 (**76.4%**, 95% interval 72.5–79.9% → **met**), 1 wrong, upper bound 1.2% →
+    **GO**; certificate p = 0.105 → **not certified** (one error needs 388 accepts, so six short).
+    v12 and v11: 383 accepted, 1 wrong, p = 0.104, not certified. No person took part.
+    **The error is a file with two documents, not a misread.** Id 2038: page 1 is a cover letter,
+    3269/BNG-VP, 11/07/2023, read correctly by the engines, by the agent and by a second reader.
+    Pages 2–6 are the consolidated text it forwards, and the block on the last page prints
+    02/VBHN-BNG, as do the listing and the file name. The system takes the letter's number. Rule R
+    cannot help: the two numbers have different tails. The accept came from the damaged date line
+    (v11), that path's first error.
+    **The call.** PREREG did not foresee this. In batches 12 and 13 only listing faults changed the
+    truth, and this listing is right, so the listing stands and the accept is wrong. PREREG's first
+    sentence on truth ("the page") read literally would make it right: 0 wrong of 382, p = 0.022,
+    certified, "v13 repeats". The agent that built v13 made the call, so the worse scoring is the
+    result and the better one is reported beside it. Neither pre-registered trigger for two
+    verdicts fired.
+    **Second readers.** Two items: id 1731 (listing "NQ-HDND", page "NQ-HĐND") and id 2038. One
+    fresh Opus subagent each, fixed prompt, tiles enlarged 3×; the tool logs show only those images
+    opened and one line written. Both agreed with the first read. In 1731 the text layer also gives
+    "12/2023/NQ-HĐND" of the same day on page 4: a different resolution, so no doubt remains.
+    **Rule R** again met no shared misread. It removed 1 accept, a correct one: id 2166,
+    39/2023/TT-BTC: page 1 and the listing say 39, but the appendix on page 4 prints "Ban hành kèm
+    theo Thông tư số 38/2023/TT-BTC" with the same day. The document contradicts itself (a slip by
+    the issuer), so R did what it was written to do and the accept was still correct. R could check 51 of 383 accepts (13.3%). Rule G
+    removed 10 correct accepts and caught 0; B removed 4 correct and caught 0; H fired 0 times, the
+    third batch in a row.
+    **Where the accepts came from.** Page 1 363 (0 wrong), damaged date line 4 (1 wrong), block 10,
+    last page 5 (0 wrong). Scans 76.1% of 444; text-layer PDFs 78.6% of 56; VBHN 11 of 25 (44.0%).
+    **Spot check** (118: 10 block, 5 last page, 3 damaged date line, 100 page-1, seed 20261205): 0
+    mismatches; negative control 120 of 120 (all reads). Reads were hashed before the listing was
+    opened and the 37 handwritten numbers and days re-read zoomed first. The reader is the agent
+    that built v13, and the second readers are also Claude.
+    **What it suggests (not tested, not in any version).** When the last page has an authentication
+    block whose number differs from page 1, abstain. That needs the block to be found: the scanned
+    block was not, in this file. This is the only such accept found so far (the agreeing accepts were only sampled), too few to fix a rule on.
+    Vision alone: number 88.4%, date 88.4%, both 83.6%. The format checks let 43 of 461 wrong reads
+    through (upper bound 11.9%). Red dropout: +0.4 points on page 1, but the signer title is read
+    less often (31 → 27 of 37): §2 KILL.
 
 **What this means for the plan.** Printed administrative documents are within reach of Apple
 Vision, but their key fields carry handwriting or an overlay, and Vision's misreads there are
@@ -531,7 +573,8 @@ diacritics, and the third reader is the cheapest check left for both.
   Gemma's other spellings ("165x", "15.16" on batch 10) make G abstain, which costs coverage but
   not risk.
 - **Rule H and rule R against a real error out of sample.** Batches 12 and 13 had no dropped Đ for
-  H; batch 13 had no shared misread for R, whose only out-of-sample removal was a correct accept.
+  H; batch 13 had no shared misread for R, whose only out-of-sample removal was a correct accept. Batch 14 gave the same: no dropped Đ, no shared misread,
+  and R's one removal was correct.
 - **The body text.** Only the header and the signer block were read.
 
 ## Reproduce
@@ -615,6 +658,9 @@ audits/pii_fulltext/work/fulltext --dpi 200 --jobs 6 < ft_jobs.tsv > data/privat
 VBCP_DIR=data/private/vbcp13 uv run python audits/real_scans/run_scans.py --skip-ocr --to-adjudicate11
 VBCP_DIR=data/private/vbcp13 uv run python audits/real_scans/run_scans.py --skip-ocr --spot13
 VBCP_DIR=data/private/vbcp13 uv run python audits/real_scans/run_scans.py --skip-ocr --confirm13 --md audits/real_scans/RESULTS_v13.md
+# fourteenth batch (v13 again, unchanged): steps as for batch 13 from data/private/vbcp14, plus
+#   audits/real_scans/build_dl14.py, the second readers (second_reader_prompt.txt), and
+VBCP_DIR=data/private/vbcp14 uv run python audits/real_scans/run_scans.py --skip-ocr --confirm13 --md audits/real_scans/RESULTS_v13_b14.md
 # rule R's in-sample table, from each batch's scan_rows.json and fulltext.jsonl
 uv run python audits/real_scans/insample13.py 1 2 3 4 5 6 7 8 9 10 11 12
 ```
