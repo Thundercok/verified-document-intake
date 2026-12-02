@@ -768,3 +768,82 @@ that built v13; it sees an image and nothing else.
 **Bars (unchanged).** Primary: v13. GO if the Clopper-Pearson 95% upper bound on wrong accepts is
 ≤ 3%, KILL if > 5%. Certificate at α = 1%, δ = 0.1, with at least 230 accepts. Coverage bar 70%, with
 its Wilson interval. v12 and v11 are reported alongside (`--confirm13`). Batches are never pooled.
+
+## Second reader of the truth (written 2026-12-01, after scoring batch 13, before drawing the sample)
+
+Every "wrong against the page" in batches 4–13 rests on reads by one reader, the agent that built the
+version being scored: the adjudications (`adjudication.json`, 20 entries in batches 4–13) and the
+blind spot checks (`spot_check.json`, 1,267 reads). No person is available to read again. This section
+adds a second reader that shares none of that agent's context, and a check that reads no image.
+
+**File names (in-sample, seen before this section was written).** The first PDF's file name on
+datafiles.chinhphu.vn usually starts with the document's leading number ("337-btc.signed.pdf"); it
+is typed by the publisher, apart from the listing and from any reader. Over the primary accepts of
+batches 4–13 (v4 on batch 4, …, v13 on batch 13), `filename_check.py` compares the leading number of
+the accept with the first digit run of the file name. These counts were looked at before this
+section was written, so they are descriptive: of the 6 wrong accepts in batches 4–13, the file name
+differs on the 4 whose leading digits are wrong (batch 7: 2645 vs "2615-ttg", 249 vs "2491-ttg";
+batch 9: 62 vs "02-btttt"; batch 12: 357 vs "337-btc") and cannot see the other 2 ("QD" for "QĐ",
+"BGDDT" for "BGDĐT"). It differs on 9 accepts scored right: 3 file names that start with a year or
+fuse number and year ("2026-123-…", "1972026-ndcp"), and 6 others (batch 7 id 171, batch 10 id
+1005, batch 11 ids 223, 369 and 473, batch 12 id 911). A first count, with a regex that needed a
+separator after the digits, missed 473; the counts here are `filename_check.py`'s. Nothing is changed in any version because of this.
+
+**Items (fixed before the sample is drawn).**
+- A. Every adjudication entry of batches 2–13 (23; batches 2 and 3 were read "dev, not blind").
+- B. Every wrong primary accept of batches 4–13 not already in A (batch 11 id 203, batch 12 id 1042).
+- C. Every primary accept of batches 4–13 whose file-name number differs and that is scored right (9).
+- D. From each of batches 4–13, 15 ids of `spot_check.json` not in A–C, drawn by
+  `random.Random(20261206).sample` over the sorted ids: 150 reads of the agent that a second reader
+  repeats.
+
+**Images.** As the first reader had them: the header band of page 1 (`head.png`, rows 15–65%) at its
+native resolution; for a block accept or an adjudication made from the block, `auth7.png` (batch 6:
+`auth.png`) as well; for a last-page accept, `plast.png` as well. Each item is saved under an opaque
+name (S001, S002, … in a shuffled order) in a folder holding nothing else.
+
+**Second reader.** A Claude subagent started fresh (Sonnet, not the model that built v4–v13), given
+the folder and a fixed instruction: write each document's own number ("Số: …") and issue date as
+printed, "?" for a character it cannot read, nothing else. It is told not to open any other file;
+it is not given the listing, the file names, the batch, the engines' reads or the first reader's
+reads. **It is the same model family as the first reader, so it is independent in context, not in
+kind**; this section does not claim a person's read.
+
+**Comparison.** Number: NFC, spaces removed, Đ/Ð as `canon`, leading zeros significant (four
+adjudications turn on them). Date: day, month, year as integers. Each item is compared with the
+truth used in scoring (the adjudication if any, else the listing) and, for A, B and D, with the first
+reader's read. A "?" counts as a disagreement. Negative control: the second reader's reads moved to
+the next item must disagree with nearly all items.
+
+**Resolution.** Every item where the second reader disagrees with the scoring truth goes to a third
+read: a new fresh subagent (Opus) given only that item's images, enlarged 3×, with the same
+instruction. Two of the three reads (first reader, second, third) decide the page. Where they
+contradict the scoring truth, the batch is rescored with the corrected truth and both the original
+and the corrected verdicts are reported; no version, rule or bar changes.
+
+**Outcomes.** (1) The number of scoring-truth corrections, by batch, and any change of verdict.
+(2) Agreement of the second reader with the first on A, B and D, and with the scoring truth on D,
+with Wilson 95% intervals. (3) No bound is claimed for errors both readers miss: two readers of one family may share a
+misread, as Vision, Qwen and Gemma shared 357.
+
+### Second reader: the third read, redone (written 2026-12-02, after the first third read, before the second)
+
+The first third read (2026-12-01) does not count. Its prompt gave "3?/2024/QĐ-UBND" as an example,
+which is the second reader's read of batch 10 id 1060; its wording was not the second reader's; and
+one Opus subagent read all three items. Its reads were 357/QĐ-BTC 27/02/2024 (batch 12 id 1042),
+290/2026/NĐ-CP 21/07/2026 (batch 4 id 353) and 37/2024/QĐ-UBND 30/10/2024 (batch 10 id 1060).
+
+The redo: three fresh Opus subagents, one item each, each given a folder holding only that item's
+images (the same 12 tiles, 3×, under new opaque names) and the second reader's instruction word for
+word, except the sentences that name the folder, the items, the image layout and the output file.
+The second reader also had no shell; a reader that opens anything but its own tiles and its output
+file is thrown out. One run only: whatever the three reads say is final, and the first run is never
+used in a vote.
+
+Fixed now, with the first run's reads known. The first reader's vote is its recorded read: 37 (id
+1060), Latin "NĐ-CP" (id 353); on id 1042 it recorded the page-1 digit as uncertain and ruled 337
+from page 2, so its vote counts as 337. If two of three say 357 on id 1042, the truth under the rule
+becomes 357 and batch 12 is rescored; both verdicts are reported side by side, neither as the only
+claim, with the note that the second and third readers saw page 1 only. If the third read has a "?"
+in the disputed digit, no two reads agree and 337 stands. A glyph-only correction (id 353) is counted
+as a truth correction even if no verdict moves.
