@@ -1,0 +1,149 @@
+import { parseNumberWords } from './numberWords';
+import { Check, match, mismatch, undetermined } from './result';
+import { clean } from './text';
+
+const DMY = /(?<![0-9])([0-9]{1,2})\s*([/.-])\s*([0-9]{1,2})\s*\2\s*([0-9]{4})(?![0-9])/;
+const MY = /(?<![0-9])([0-9]{1,2})\s*[/.-]\s*([0-9]{4})(?![0-9])/;
+const Y_ONLY = /^\s*([0-9]{4})\s*$/;
+const DAY_PREFIX = new Set(['mồng', 'mùng']);
+
+export interface PartialDate {
+  year: number | null;
+  month: number | null;
+  day: number | null;
+  formatted: string;
+}
+
+function daysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate();
+}
+
+export function createPartialDate(
+  year: number | null = null,
+  month: number | null = null,
+  day: number | null = null,
+): PartialDate {
+  if (year !== null && (year < 1000 || year > 2999)) {
+    throw new Error(`year ${year} out of range`);
+  }
+  if (month !== null && (month < 1 || month > 12)) {
+    throw new Error(`month ${month} out of range`);
+  }
+  if (day !== null) {
+    const last = month !== null ? daysInMonth(year ?? 2000, month) : 31;
+    if (day < 1 || day > last) {
+      throw new Error(`day ${day} out of range`);
+    }
+  }
+  const part = (v: number | null, width: number) =>
+    v === null ? '.'.repeat(width) : String(v).padStart(width, '0');
+  return {
+    year,
+    month,
+    day,
+    formatted: `${part(day, 2)}/${part(month, 2)}/${part(year, 4)}`,
+  };
+}
+
+function parseTokenValue(tok: string[]): number | null {
+  if (tok.length === 0) return null;
+  if (tok.every((t) => /^[0-9]+$/.test(t))) {
+    return Number(tok.join(''));
+  }
+  if (tok.length === 1 && tok[0] === 'tư') {
+    return 4;
+  }
+  return parseNumberWords(tok.join(' '));
+}
+
+function parseLabelled(tokens: string[]): PartialDate {
+  let tok = [...tokens];
+  let day: number | null = null;
+  const ngayIdx = tok.indexOf('ngày');
+  if (ngayIdx !== -1) {
+    const start = ngayIdx + 1;
+    const thangIdx = tok.indexOf('tháng', start);
+    if (thangIdx === -1) {
+      throw new Error("'ngày' without 'tháng'");
+    }
+    const dayTok = tok.slice(start, thangIdx).filter((t) => !DAY_PREFIX.has(t));
+    day = parseTokenValue(dayTok);
+    tok = tok.slice(thangIdx);
+  }
+  if (tok.length > 0 && tok[0] === 'tháng') {
+    const errors: string[] = [];
+    for (let j = 1; j < tok.length; j++) {
+      if (tok[j] !== 'năm') continue;
+      try {
+        return createPartialDate(
+          parseTokenValue(tok.slice(j + 1)),
+          parseTokenValue(tok.slice(1, j)),
+          day,
+        );
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+    }
+    throw new Error(`no reading of 'tháng ... năm ...' parses: ${errors.join('; ')}`);
+  }
+  const namIdx = tok.indexOf('năm');
+  if (namIdx !== -1) {
+    return createPartialDate(parseTokenValue(tok.slice(namIdx + 1)), null, day);
+  }
+  throw new Error('no date labels');
+}
+
+export function parseDate(text: string): PartialDate {
+  const raw = text.normalize('NFC').toLowerCase();
+  const dmy = DMY.exec(raw);
+  if (dmy) {
+    return createPartialDate(Number(dmy[4]), Number(dmy[3]), Number(dmy[1]));
+  }
+  const my = MY.exec(raw);
+  if (my) {
+    return createPartialDate(Number(my[2]), Number(my[1]), null);
+  }
+  const y = Y_ONLY.exec(raw);
+  if (y) {
+    return createPartialDate(Number(y[1]), null, null);
+  }
+  const cleaned = clean(raw);
+  return parseLabelled(cleaned ? cleaned.split(' ') : []);
+}
+
+export function compareDates(
+  a: string | PartialDate,
+  b: string | PartialDate,
+  verifier = 'V_DATE',
+): Check {
+  let da: PartialDate;
+  let db: PartialDate;
+  try {
+    da = typeof a === 'string' ? parseDate(a) : a;
+    db = typeof b === 'string' ? parseDate(b) : b;
+  } catch (err) {
+    return mismatch(verifier, `unparsable: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  const keys = ['year', 'month', 'day'] as const;
+  const ca = keys.filter((k) => da[k] !== null);
+  const cb = keys.filter((k) => db[k] !== null);
+  const shared = ca.filter((k) => cb.includes(k));
+
+  if (shared.length === 0) {
+    return undetermined(verifier, 'no component stated on both sides');
+  }
+  const differing = shared.filter((k) => da[k] !== db[k]).sort();
+  if (differing.length > 0) {
+    const swapped =
+      shared.includes('day') &&
+      shared.includes('month') &&
+      da.day === db.month &&
+      da.month === db.day;
+    return mismatch(verifier, swapped ? 'day/month swapped' : `differs in ${differing.join(', ')}`);
+  }
+  if (ca.length !== cb.length || ca.some((k) => !cb.includes(k))) {
+    return undetermined(verifier, `agree on ${[...shared].sort().join(', ')} only`);
+  }
+  return match(verifier, `exact date match (${da.formatted})`);
+}

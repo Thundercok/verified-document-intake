@@ -1,0 +1,225 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ShieldCheck,
+  Database,
+  BarChart3,
+  Layers,
+  Menu,
+  X,
+} from 'lucide-react';
+import { VerificationWorkbench } from './components/VerificationWorkbench';
+import { DatasetExplorer } from './components/DatasetExplorer';
+import { AuditBenchmarks } from './components/AuditBenchmarks';
+import { CoverageMatrix } from './components/CoverageMatrix';
+
+type SectionId = 'verifier' | 'dataset' | 'audits' | 'coverage';
+
+interface OverviewPayload {
+  dataset: {
+    totalDocuments: number;
+    scanDocuments: number;
+    digitalPdfDocuments: number;
+    textLayerNumberOrDateCount: number;
+    latestGateAcceptedCount: number;
+    batches: number[];
+    docTypes: string[];
+  };
+}
+
+const NAV_ITEMS: {
+  id: SectionId;
+  label: string;
+  breadcrumb: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  {
+    id: 'verifier',
+    label: 'Verification Workbench',
+    breadcrumb: 'Verification Workbench',
+    subtitle:
+      'Run deterministic Vietnamese CCCD, tax code, currency word, date, address, and PDF layout verifiers.',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'dataset',
+    label: 'VBCP-NumDate Corpus',
+    breadcrumb: 'VBCP-NumDate Corpus',
+    subtitle:
+      'Inspect 3,226 Vietnamese government documents with portal labels, text-layer availability, and selective gate decisions.',
+    icon: Database,
+  },
+  {
+    id: 'audits',
+    label: 'OCR & Gate Audits',
+    breadcrumb: 'OCR & Gate Audits',
+    subtitle:
+      'Pre-registered real-scans risk-coverage progression (batches 3–14) and public page-transcription OCR benchmarks.',
+    icon: BarChart3,
+  },
+  {
+    id: 'coverage',
+    label: 'Form Coverage & Reform',
+    breadcrumb: 'Form Coverage & 2025 Reform',
+    subtitle:
+      'Dossier-level critical-field coverage across 8 administrative forms and the 63-to-34 province merger table.',
+    icon: Layers,
+  },
+];
+
+export default function App() {
+  const [section, setSection] = useState<SectionId>('verifier');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [overview, setOverview] = useState<OverviewPayload | null>(null);
+
+  useEffect(() => {
+    fetch('/api/overview')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: OverviewPayload | null) => setOverview(json))
+      .catch(() => {});
+  }, []);
+
+  const currentNav = NAV_ITEMS.find((item) => item.id === section) ?? NAV_ITEMS[0];
+
+  const handleNavClick = (id: SectionId) => {
+    setSection(id);
+    setMobileNavOpen(false);
+  };
+
+  return (
+    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-white border-r border-slate-200">
+        <div className="h-14 px-5 flex items-center border-b border-slate-200">
+          <span className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">
+            Verified Document Intake
+          </span>
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1" aria-label="Primary navigation">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavClick(item.id)}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md transition-colors text-left cursor-pointer ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-slate-200 text-xs text-slate-500 space-y-1">
+          <div className="font-medium text-slate-700">On-Device Research Suite</div>
+          <div className="font-mono tabular-nums">
+            {overview ? `${overview.dataset.totalDocuments.toLocaleString('en-US')} corpus docs` : 'Local verification'}
+          </div>
+          <div>Selective abstention · α = 1%</div>
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/30"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative w-64 max-w-[80vw] bg-white border-r border-slate-200 flex flex-col z-50">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
+              <span className="text-sm font-bold tracking-tight text-slate-900">
+                Verified Document Intake
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Close navigation menu"
+                className="p-1.5 text-slate-500 hover:text-slate-900 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <nav className="p-3 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavClick(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md transition-colors text-left cursor-pointer ${
+                      active
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="h-14 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-8 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="flex items-center gap-2 text-sm truncate">
+              <span className="text-slate-500 hidden sm:inline">Workspace</span>
+              <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
+                /
+              </span>
+              <span className="font-semibold text-slate-900 truncate">{currentNav.breadcrumb}</span>
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => setSection(section === 'verifier' ? 'dataset' : 'verifier')}
+              className="px-3.5 py-1.5 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {section === 'verifier' ? 'Browse Corpus' : 'Open Verifier'}
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1360px] w-full mx-auto space-y-6">
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+              {currentNav.breadcrumb}
+            </h1>
+            <p className="text-sm text-slate-600 max-w-3xl">{currentNav.subtitle}</p>
+          </div>
+
+          {section === 'verifier' && <VerificationWorkbench />}
+          {section === 'dataset' && <DatasetExplorer overview={overview?.dataset ?? null} />}
+          {section === 'audits' && <AuditBenchmarks />}
+          {section === 'coverage' && <CoverageMatrix />}
+        </main>
+      </div>
+    </div>
+  );
+}

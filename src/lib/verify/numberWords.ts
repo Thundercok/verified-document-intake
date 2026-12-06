@@ -1,0 +1,289 @@
+import { Check, match, mismatch, undetermined } from './result';
+import { clean, foldDiacritics } from './text';
+
+const DIGIT: Record<string, number> = {
+  không: 0,
+  một: 1,
+  hai: 2,
+  ba: 3,
+  bốn: 4,
+  năm: 5,
+  sáu: 6,
+  bảy: 7,
+  bẩy: 7,
+  tám: 8,
+  chín: 9,
+};
+
+const AFTER_MUOI: Record<string, number> = {
+  một: 1,
+  hai: 2,
+  ba: 3,
+  bốn: 4,
+  sáu: 6,
+  bảy: 7,
+  bẩy: 7,
+  tám: 8,
+  chín: 9,
+  tư: 4,
+  lăm: 5,
+  nhăm: 5,
+};
+
+const AFTER_MUOI_TENS: Record<string, number> = {
+  ...AFTER_MUOI,
+  mốt: 1,
+};
+
+const AFTER_LINH: Record<string, number> = {
+  một: 1,
+  hai: 2,
+  ba: 3,
+  bốn: 4,
+  năm: 5,
+  sáu: 6,
+  bảy: 7,
+  bẩy: 7,
+  tám: 8,
+  chín: 9,
+  tư: 4,
+};
+
+const LINH = new Set(['linh', 'lẻ']);
+const SCALES: Record<string, number> = {
+  nghìn: 1e3,
+  ngàn: 1e3,
+  triệu: 1e6,
+  tỷ: 1e9,
+  tỉ: 1e9,
+};
+const TRAILING = new Set(['đồng', 'chẵn', 'vnđ', 'vnd', 'việt', 'nam']);
+const TRAILING_FOLDED = new Set(['dong', 'chan']);
+
+function parseTens(tok: string[]): number {
+  if (tok[0] === 'mười') {
+    if (tok.length === 1) return 10;
+    if (tok.length === 2 && tok[1] in AFTER_MUOI) {
+      return 10 + AFTER_MUOI[tok[1]];
+    }
+  } else if (tok.length >= 2 && tok[1] === 'mươi' && (DIGIT[tok[0]] ?? 0) >= 2) {
+    if (tok.length === 2) return DIGIT[tok[0]] * 10;
+    if (tok.length === 3 && tok[2] in AFTER_MUOI_TENS) {
+      return DIGIT[tok[0]] * 10 + AFTER_MUOI_TENS[tok[2]];
+    }
+  }
+  throw new Error(`ill-formed tens: "${tok.join(' ')}"`);
+}
+
+function parseGroup(tok: string[], first: boolean, tail: boolean): number {
+  const tramIdx = tok.indexOf('trăm');
+  if (tramIdx !== -1) {
+    if (tramIdx !== 1 || !(tok[0] in DIGIT)) {
+      throw new Error(`ill-formed hundreds: "${tok.join(' ')}"`);
+    }
+    const hundreds = DIGIT[tok[0]];
+    if (hundreds === 0 && first) {
+      throw new Error("leading 'không trăm'");
+    }
+    const rest = tok.slice(2);
+    if (rest.length === 0) return hundreds * 100;
+    if (LINH.has(rest[0])) {
+      if (rest.length === 2 && rest[1] in AFTER_LINH) {
+        return hundreds * 100 + AFTER_LINH[rest[1]];
+      }
+      throw new Error(`ill-formed 'linh': "${rest.join(' ')}"`);
+    }
+    if (rest.length === 1 && rest[0] in DIGIT) {
+      throw new Error(`bare digit after 'trăm' is ambiguous: "${tok.join(' ')}"`);
+    }
+    return hundreds * 100 + parseTens(rest);
+  }
+  if (LINH.has(tok[0])) {
+    if (first || tok.length !== 2 || !(tok[1] in AFTER_LINH)) {
+      throw new Error(`ill-formed 'linh': "${tok.join(' ')}"`);
+    }
+    return AFTER_LINH[tok[1]];
+  }
+  if (tok.length === 1 && tok[0] in DIGIT) {
+    if (tail) {
+      throw new Error(`bare digit after a scale word is ambiguous: "${tok[0]}"`);
+    }
+    return DIGIT[tok[0]];
+  }
+  return parseTens(tok);
+}
+
+function parseRecursive(tok: string[], first: boolean, tail: boolean): number {
+  if (tok.length === 0) throw new Error('empty number');
+  for (const scaleVal of [1e9, 1e6, 1e3]) {
+    const positions: number[] = [];
+    tok.forEach((t, idx) => {
+      if (SCALES[t] === scaleVal) positions.push(idx);
+    });
+    if (positions.length === 0) continue;
+    const i = positions[positions.length - 1];
+    const left = tok.slice(0, i);
+    const right = tok.slice(i + 1);
+    if (left.length === 0) {
+      throw new Error(`scale word "${tok[i]}" without a multiplier`);
+    }
+    const high = parseRecursive(left, first, false);
+    if (high === 0) {
+      throw new Error(`zero multiplier before "${tok[i]}"`);
+    }
+    if (scaleVal < 1e9 && high >= 1000) {
+      throw new Error(`multiplier ${high} too large before "${tok[i]}"`);
+    }
+    const low = right.length > 0 ? parseRecursive(right, false, true) : 0;
+    if (low >= scaleVal) {
+      throw new Error(`${low} after "${tok[i]}" overflows`);
+    }
+    return high * scaleVal + low;
+  }
+  return parseGroup(tok, first, tail);
+}
+
+export function parseNumberWords(text: string): number {
+  const cleaned = clean(text);
+  const tok = cleaned ? cleaned.split(' ') : [];
+  while (
+    tok.length > 0 &&
+    (TRAILING.has(tok[tok.length - 1]) || TRAILING_FOLDED.has(foldDiacritics(tok[tok.length - 1])))
+  ) {
+    tok.pop();
+  }
+  const unknown = tok.filter(
+    (t) =>
+      !(t in DIGIT) &&
+      !(t in AFTER_MUOI_TENS) &&
+      !(t in SCALES) &&
+      !LINH.has(t) &&
+      t !== 'mười' &&
+      t !== 'mươi' &&
+      t !== 'trăm',
+  );
+  if (unknown.length > 0) {
+    throw new Error(`not number words: [${unknown.join(', ')}]`);
+  }
+  return parseRecursive(tok, true, false);
+}
+
+const CURRENCY_SUFFIX = /\s*(đồng|vnđ|vnd|đ)\s*$/u;
+const PLAIN_DIGITS = /^[0-9]+$/;
+const GROUPED_DIGITS = /^[0-9]{1,3}(?:([.,])[0-9]{3})(?:\1[0-9]{3})*$/;
+
+export function parseAmountDigits(text: string): number {
+  const s = text
+    .normalize('NFC')
+    .trim()
+    .toLowerCase()
+    .replace(CURRENCY_SUFFIX, '')
+    .replace(/\s+/g, '');
+
+  if (PLAIN_DIGITS.test(s)) {
+    return Number(s);
+  }
+  for (const [sep, dec] of [
+    ['.', ','],
+    [',', '.'],
+  ] as const) {
+    const decIdx = s.indexOf(dec);
+    const head = decIdx === -1 ? s : s.slice(0, decIdx);
+    const frac = decIdx === -1 ? '' : s.slice(decIdx + 1);
+    if (frac && !/^0{1,2}$/.test(frac)) continue;
+    const groupedMatch = GROUPED_DIGITS.exec(head);
+    if (PLAIN_DIGITS.test(head) || (groupedMatch && groupedMatch[1] === sep)) {
+      return Number(head.split(sep).join(''));
+    }
+  }
+  throw new Error(`not an amount: "${text}"`);
+}
+
+export function checkAmount(digits: string, words: string, verifier = 'V_MONEY_WORDS'): Check {
+  if (!digits.trim() || !clean(words)) {
+    return undetermined(verifier, 'missing digits or words');
+  }
+  let a: number;
+  let b: number;
+  try {
+    a = parseAmountDigits(digits);
+  } catch (err) {
+    return mismatch(verifier, `digits: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  try {
+    b = parseNumberWords(words);
+  } catch (err) {
+    return mismatch(verifier, `words: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (a !== b) {
+    return mismatch(verifier, `digits ${a.toLocaleString('en-US')} != words ${b.toLocaleString('en-US')}`);
+  }
+  return match(verifier, `both equal ${a.toLocaleString('en-US')} VND`);
+}
+
+const UNITS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+
+export function numberToWords(
+  n: number,
+  options?: {
+    thousand?: string;
+    linh?: string;
+    oneAfterTens?: string;
+    fourAfterTens?: string;
+    five?: string;
+  },
+): string {
+  if (!Number.isInteger(n) || n < 0) {
+    throw new Error('amount must be a non-negative integer');
+  }
+  if (n === 0) return 'không';
+
+  const thousand = options?.thousand ?? 'nghìn';
+  const linh = options?.linh ?? 'linh';
+  const oneAfterTens = options?.oneAfterTens ?? 'mốt';
+  const fourAfterTens = options?.fourAfterTens ?? 'tư';
+  const five = options?.five ?? 'lăm';
+
+  const scales: readonly [number, string][] = [
+    [1e9, 'tỷ'],
+    [1e6, 'triệu'],
+    [1e3, thousand],
+  ];
+
+  const tensUnits = (v: number, afterHundreds: boolean): string[] => {
+    const t = Math.floor(v / 10);
+    const u = v % 10;
+    if (t === 0) {
+      if (u === 0) return [];
+      return afterHundreds ? [linh, UNITS[u]] : [UNITS[u]];
+    }
+    const out = t === 1 ? ['mười'] : [UNITS[t], 'mươi'];
+    if (u === 5) out.push(five);
+    else if (u === 1 && t > 1) out.push(oneAfterTens);
+    else if (u === 4 && t > 1) out.push(fourAfterTens);
+    else if (u > 0) out.push(UNITS[u]);
+    return out;
+  };
+
+  const group = (v: number, first: boolean): string[] => {
+    const h = Math.floor(v / 100);
+    const rest = v % 100;
+    if (first && h === 0) return tensUnits(rest, false);
+    return [UNITS[h], 'trăm', ...tensUnits(rest, true)];
+  };
+
+  const words = (v: number, first: boolean): string[] => {
+    for (const [value, name] of scales) {
+      if (v >= value) {
+        const high = Math.floor(v / value);
+        const low = v % value;
+        const out = [...words(high, first), name];
+        if (low > 0) out.push(...words(low, false));
+        return out;
+      }
+    }
+    return group(v, first);
+  };
+
+  return words(n, true).join(' ');
+}
