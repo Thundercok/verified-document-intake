@@ -1,16 +1,20 @@
 # `verified-document-intake`: Selective & Verified On-Device Document Digitization
 
-Research and engineering repository for **deterministic PDF/OCR intake, field-level uncertainty calibration, and selective abstention** on privacy-sensitive, low-resource administrative documents (e.g., Vietnamese municipal/commune records) running entirely on-device.
+Research and engineering repository for **deterministic PDF/OCR intake, field-level uncertainty calibration, and selective abstention** on privacy-sensitive administrative documents, including Vietnamese government records.
+
+## At a glance
+
+This project investigates a narrow but consequential problem: when should a document-intake system trust an extracted field, and when should it abstain?
+
+- **What it does:** reads digital PDFs and OCR output, normalizes text, extracts candidate fields, and supports deterministic checks and multi-engine verification.
+- **Where it runs:** the core library is designed for offline, on-device use. Optional OCR engines are loaded only when requested.
+- **What has been evaluated:** real public-government documents, including scanned and text-layer PDFs, across sequential held-out batches.
+- **What the evidence says:** performance is not consistently reliable. Several versions failed preregistered certification or coverage criteria; readers can share the same error; the latest evaluation exposed a file containing two distinct documents. This is research software, not a validated production system.
+- **Main engineering principle:** a plausible value or agreement between engines is not sufficient evidence. The system must be able to abstain, preserve provenance, and expose uncertainty.
+
+The detailed audit table below is intentionally retained. It is the primary record of what passed, what failed, and why.
 
 ---
-
-## Contents
-
-- [Status: what does not work yet](#0-status-what-does-not-work-yet)
-- [Problem Formulation](#1-problem-formulation)
-- [Design Principles](#2-design-principles)
-- [Repository Structure](#3-repository-structure)
-- [Quickstart](#4-quickstart)
 
 ---
 
