@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseVbcpJsonl } from '../src/lib/dataset/vbcpJsonl';
 
 import {
   Verdict,
@@ -69,4 +70,66 @@ test('copied PDF text cleanup joins wrapped words and expands ligatures', () => 
   assert.equal(result.cleaned, 'international\n\n1. office');
   assert.equal(result.joins, 1);
   assert.equal(result.ligaturesReplaced, 1);
+});
+
+
+const validVbcpDocument = {
+  doc_id: 'vbcp-test-0001',
+  batch: 1,
+  doc_type: 'NQ',
+  pages: 2,
+  pdf_bytes: 12345,
+  pdf_sha256: 'a'.repeat(64),
+  scan: false,
+  seal_on_last_page: true,
+  header_red_share: 0.01,
+  last_page_red_share: 0.02,
+  label: { date: '2026-11-24', number: '406/NQ-CP', source: 'listing' },
+  listing: { date: '2026-11-24', number: '406/NQ-CP' },
+  listing_number_normalized: '406/NQ-CP',
+  text_layer: { date: '2026-11-24', number: '406/NQ-CP' },
+  gates: {
+    v4: { date: '2026-11-24', number: '406/NQ-CP', stage: 1, ok_page: true, ok_listing: true },
+  },
+  url: 'https://example.gov.vn/document.pdf',
+};
+
+test('number-word parser rejects inherited JavaScript object properties', () => {
+  for (const token of ['constructor', 'toString', 'valueOf', '__proto__']) {
+    assert.throws(() => parseNumberWords(token), /not number words/);
+  }
+  assert.throws(() => parseNumberWords('mười constructor'), /not number words/);
+});
+
+test('VBCP JSONL parser accepts valid records and CRLF line endings', () => {
+  const second = { ...validVbcpDocument, doc_id: 'vbcp-test-0002' };
+  const parsed = parseVbcpJsonl(
+    [validVbcpDocument, second].map((doc) => JSON.stringify(doc)).join('\\r\\n'),
+    'fixture.jsonl',
+  );
+  assert.deepEqual(parsed.map((doc) => doc.doc_id), ['vbcp-test-0001', 'vbcp-test-0002']);
+});
+
+test('VBCP JSONL parser reports malformed JSON with source and line number', () => {
+  const input = [JSON.stringify(validVbcpDocument), '{bad json'].join('\\n');
+  assert.throws(
+    () => parseVbcpJsonl(input, 'fixture.jsonl'),
+    /fixture\\.jsonl:2: invalid JSON/,
+  );
+});
+
+test('VBCP JSONL parser rejects invalid records and duplicate document IDs', () => {
+  const invalid = { ...validVbcpDocument, pdf_sha256: 'not-a-hash' };
+  assert.throws(
+    () => parseVbcpJsonl(JSON.stringify(invalid), 'fixture.jsonl'),
+    /fixture\\.jsonl:1: invalid VBCP-NumDate record: pdf_sha256/,
+  );
+
+  const duplicate = [validVbcpDocument, validVbcpDocument]
+    .map((doc) => JSON.stringify(doc))
+    .join('\\n');
+  assert.throws(
+    () => parseVbcpJsonl(duplicate, 'fixture.jsonl'),
+    /fixture\\.jsonl:2: duplicate doc_id "vbcp-test-0001" \(first seen on line 1\)/,
+  );
 });
