@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseVbcpJsonl, type VbcpDocument } from './src/lib/dataset/vbcpJsonl';
 import {
   checkAddressTypical,
   checkAmount,
@@ -32,35 +33,6 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export interface VbcpDocument {
-  doc_id: string;
-  batch: number;
-  doc_type: string;
-  pages: number;
-  pdf_bytes: number;
-  pdf_sha256: string;
-  scan: boolean;
-  seal_on_last_page: boolean;
-  header_red_share: number;
-  last_page_red_share: number;
-  label: { date: string | null; number: string | null; source: string };
-  listing: { date: string | null; number: string | null };
-  listing_number_normalized: string | null;
-  text_layer: { date: string | null; number: string | null } | null;
-  gates: Record<
-    string,
-    {
-      date?: string | null;
-      number?: string | null;
-      stage?: number;
-      agree?: boolean;
-      ok_page?: boolean;
-      ok_listing?: boolean;
-    }
-  >;
-  url: string;
-}
-
 interface OcrCandidateSummary {
   name: string;
   cer: number;
@@ -88,20 +60,11 @@ let cachedOcrMetrics: {
 
 function loadStaticDatasets() {
   const jsonlPath = path.resolve(__dirname, 'dataset/vbcp-numdate/documents.jsonl');
-  if (fs.existsSync(jsonlPath)) {
-    const raw = fs.readFileSync(jsonlPath, 'utf-8');
-    const docs: VbcpDocument[] = [];
-    for (const line of raw.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        docs.push(JSON.parse(trimmed) as VbcpDocument);
-      } catch {
-        // skip malformed line
-      }
-    }
-    cachedDocs = docs;
+  if (!fs.existsSync(jsonlPath)) {
+    throw new Error(`Required dataset not found: ${jsonlPath}`);
   }
+  const raw = fs.readFileSync(jsonlPath, 'utf-8');
+  cachedDocs = parseVbcpJsonl(raw, path.relative(__dirname, jsonlPath));
 
   const ocrPath = path.resolve(__dirname, 'audits/pii_fulltext/public_ocr_metrics.json');
   if (fs.existsSync(ocrPath)) {
