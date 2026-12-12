@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "Verified Document Intake"
-abstract: "Selective and verified on-device document intake: deterministic PDF/OCR primitives, field-level uncertainty calibration, and selective abstention for administrative digitization."
+abstract: "A local TypeScript and React research workbench for deterministic consistency checks on Vietnamese administrative fields, exploration of the VBCP-NumDate corpus, and inspection of preregistered OCR and selective-gate audit results. The current application does not provide end-to-end PDF/OCR intake or a Python package."
 authors:
   - family-names: "Huynh"
     given-names: "Nhat Huy"
