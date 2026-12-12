@@ -58,7 +58,7 @@ npm run build
 - `npm run build` creates the production frontend in `dist/`.
 - `npm start` serves the production build after it has been built.
 
-There is currently no `npm test` script. The CI workflow runs type-checking and a production build on Node.js 22.
+Run `npm test` to execute the core verifier contract tests. The CI workflow runs type-checking, verifier tests, and a production build on Node.js 22.
 
 ### API smoke checks
 
@@ -135,7 +135,7 @@ npm run lint
 npm run build
 ```
 
-No automated test suite is currently wired into `package.json`. Add tests alongside new verifier behavior before treating it as a stable contract.
+The `tests/` directory covers core selective-gate, Vietnamese text, amount, date, CCCD, tax-code, and copied-PDF-text contracts. Add regression tests alongside changes to verifier behavior.
 
 ## License
 
