@@ -128,7 +128,7 @@ export function parseVbcpJsonl(raw: string, source = 'documents.jsonl'): VbcpDoc
   const documents: VbcpDocument[] = [];
   const seenIds = new Map<string, number>();
 
-  for (const [index, line] of raw.split(/\\r?\\n/).entries()) {
+  for (const [index, line] of raw.split(/\r?\n/).entries()) {
     const lineNumber = index + 1;
     if (!line.trim()) continue;
 
