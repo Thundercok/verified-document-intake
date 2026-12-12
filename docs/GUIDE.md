@@ -27,7 +27,7 @@ npm run lint
 npm run build
 ```
 
-There is currently no test script in `package.json`. Do not describe type-checking or a successful build as unit-test coverage.
+Run `npm test` for the core verifier contract tests. Type-checking and a successful build are separate checks, not substitutes for behavioral tests.
 
 ## 2. Application boundaries
 
@@ -41,7 +41,7 @@ The current workbench is not an OCR engine and does not process arbitrary upload
 
 ## 3. API contracts
 
-The current API routes are:
+The core verifier contracts have Node test-runner coverage in `tests/verify.test.ts`. Extend this suite when changing parsing, normalization, or gate behavior.\n\nThe current API routes are:
 
 - `GET /api/health`
 - `GET /api/overview`
