@@ -147,14 +147,15 @@ export function parseVbcpJsonl(raw: string, source = 'documents.jsonl'): VbcpDoc
       );
     }
 
-    const previousLine = seenIds.get(parsed.doc_id);
+    const document = parsed as VbcpDocument;
+    const previousLine = seenIds.get(document.doc_id);
     if (previousLine !== undefined) {
       throw new Error(
-        `${source}:${lineNumber}: duplicate doc_id "${parsed.doc_id}" (first seen on line ${previousLine})`,
+        `${source}:${lineNumber}: duplicate doc_id "${document.doc_id}" (first seen on line ${previousLine})`,
       );
     }
-    seenIds.set(parsed.doc_id, lineNumber);
-    documents.push(parsed);
+    seenIds.set(document.doc_id, lineNumber);
+    documents.push(document);
   }
 
   return documents;
