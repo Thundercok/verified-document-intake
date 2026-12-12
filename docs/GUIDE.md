@@ -1,36 +1,80 @@
-# Developer, Integration & Privacy Guide
+# Developer & Privacy Guide
 
-## 1. Environment Setup
+This guide describes the repository as it exists today: a local TypeScript/React research workbench with an Express API and deterministic Vietnamese field verifiers.
+
+It replaces older integration notes that referred to a Python `document_intake` package. That package is not present in the current repository tree.
+
+## 1. Environment setup
+
+Requirements:
+
+- Node.js 22 or newer
+- npm
+
+Install dependencies and start the development server:
 
 ```bash
-uv sync
-uv run ruff check src tests
-uv run pytest
+npm install
+npm run dev
 ```
 
-External prerequisites for live OCR runs:
-- **macOS Apple Vision:** requires macOS with `pyobjc-framework-Cocoa` (`uv sync --extra vision`).
-- **Tesseract OCR:** requires `tesseract` binary on `PATH` with `vie` + `eng` traineddata.
+The app is served at `http://localhost:3000` by default.
 
----
+Run the same checks used by CI:
 
-## 2. Core Contracts (Do Not Break Downstream Clients)
+```bash
+npm run lint
+npm run build
+```
 
-`document_intake` is consumed directly by `selective-delegation-agent` (RAT) and external digitization clients:
+There is currently no test script in `package.json`. Do not describe type-checking or a successful build as unit-test coverage.
 
-1. **Lazy Engine Loading:** Importing `document_intake.pdf`, `document_intake.tesseract`, or `document_intake.vision` MUST NOT import `pypdf`, `PIL`, `objc`, `PyQt6`, or `rat`.
-2. **Digital vs. Scanned Separation:** `read_pdf(...)` reads digital text streams only and never silently triggers OCR. Scanned fallback is explicit (`read_pdf_native`).
-3. **Stable Error Codes:** Expected PDF failures raise `PDFReadError(ValueError)` with `.code` in:
-   - `file_not_found`
-   - `file_unreadable`
-   - `invalid_pdf`
-   - `encrypted_pdf`
-   - `pdf_engine_unavailable`
-4. **Finite Budgets:** Respect `max_pages`, `max_chars`, and subprocess `timeout` strictly; never hang or retry timed-out OCR binaries silently.
+## 2. Application boundaries
 
----
+- `server.ts` serves the API, loads the checked-in corpus/benchmark artifacts, and mounts Vite in development or `dist/` in production.
+- `src/lib/verify/` contains deterministic parsing and verification logic.
+- `src/components/` contains the four workbench areas: verification, corpus exploration, audit benchmarks, and form coverage.
+- `src/data/` contains research data presented by the UI.
+- `audits/` and `dataset/` are research artifacts; their documentation and limitations are part of the evidence, not optional marketing material.
 
-## 3. Data Privacy Rule (Strict)
+The current workbench is not an OCR engine and does not process arbitrary uploaded PDFs end to end. Do not imply that the UI's deterministic checks independently establish that an OCR candidate matches the source image.
 
-- **NEVER commit real citizen records, CCCD numbers, birth certificates, or unredacted scans** to Git.
-- Keep any private test scans strictly inside `data/private/` (gitignored) and use synthetic / anonymized templates for all public benchmarks and CI fixtures.
+## 3. API contracts
+
+The current API routes are:
+
+- `GET /api/health`
+- `GET /api/overview`
+- `GET /api/dataset`
+- `GET /api/benchmarks/ocr`
+- `POST /api/verify`
+
+The verification endpoint dispatches on `kind`:
+
+- `cccd`
+- `mst_amount`
+- `date_address`
+- `pdf_text`
+
+When changing these contracts, update the corresponding UI caller and keep invalid input behavior explicit. A deterministic consistency check is not the same thing as source-grounded verification.
+
+## 4. Privacy and safe handling
+
+- Never commit real citizen records, CCCD numbers, birth certificates, or unredacted scans.
+- Keep private scans and raw outputs outside version control.
+- Use synthetic or properly anonymized fixtures in public examples and CI.
+- Review staged files before every commit. Existing `.gitignore` patterns reduce accidental inclusion but do not guarantee that sensitive material is absent.
+- The server currently binds to `0.0.0.0`. Treat it as a local development/research tool; do not expose it to an untrusted network without authentication, authorization, and a data-exposure review.
+- The HTML page currently requests fonts from Google Fonts. If a fully offline browser experience is required, vendor an appropriately licensed font or use system fonts and remove the external font request.
+
+## 5. Research integrity
+
+Keep preregistration, raw audit provenance, aggregate results, and limitations together. Do not silently rewrite historical results when a scoring rule changes; record the change and retain the prior interpretation where it matters.
+
+In particular:
+
+- Report failed certification and coverage shortfalls.
+- Distinguish OCR-engine agreement from independent ground truth.
+- Separate synthetic QR tests from evaluation on real cards.
+- Do not generalize from one passing batch to unseen document populations.
+- Keep legal, privacy, and production-readiness claims within the evidence actually reviewed.
