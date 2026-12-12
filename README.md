@@ -39,7 +39,7 @@ The verifier API accepts a `kind` and a `payload`. The supported kinds are `cccd
 ```bash
 git clone https://github.com/Thundercok/verified-document-intake.git
 cd verified-document-intake
-npm install
+npm ci
 npm run dev
 ```
 
@@ -130,8 +130,9 @@ Start with the source records rather than relying on a headline metric:
 The GitHub Actions workflow runs:
 
 ```bash
-npm install --no-audit --no-fund
+npm ci --no-audit --no-fund
 npm run lint
+npm test
 npm run build
 ```
 
