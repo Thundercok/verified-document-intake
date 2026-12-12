@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseVbcpJsonl, type VbcpDocument } from './src/lib/dataset/vbcpJsonl';
+import { validateVerifierRequest } from './src/lib/api/validation';
 import {
   checkAddressTypical,
   checkAmount,
@@ -121,7 +122,7 @@ function isDocAccepted(doc: VbcpDocument): boolean {
   return Boolean(g?.number && g?.date);
 }
 
-async function createServer() {
+export async function createApp(options: { mountFrontend?: boolean } = {}) {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
@@ -213,11 +214,12 @@ async function createServer() {
   });
 
   app.post('/api/verify', (req, res) => {
-    const { kind, payload } = req.body ?? {};
-    if (!kind || typeof payload !== 'object' || payload === null) {
-      res.status(400).json({ error: 'Expected { kind, payload }' });
+    const validation = validateVerifierRequest(req.body);
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
       return;
     }
+    const { kind, payload } = validation.value;
 
     switch (kind) {
       case 'cccd': {
@@ -331,14 +333,34 @@ async function createServer() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const status = typeof err === 'object' && err !== null && 'status' in err
+      ? Number((err as { status: unknown }).status)
+      : 500;
+    if (status === 400) {
+      res.status(400).json({ error: 'Malformed JSON request body' });
+      return;
+    }
+    if (status === 413) {
+      res.status(413).json({ error: 'Request body exceeds the 1 MB limit' });
+      return;
+    }
+    console.error('Unhandled API error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  });
+
+  if (options.mountFrontend !== false && process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
+  } else if (options.mountFrontend !== false) {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
@@ -346,6 +368,11 @@ async function createServer() {
     });
   }
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createApp();
   const host = process.env.HOST ?? '127.0.0.1';
   const port = Number(process.env.PORT ?? 3000);
   app.listen(port, host, () => {
@@ -353,7 +380,9 @@ async function createServer() {
   });
 }
 
-createServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
