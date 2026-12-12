@@ -1,6 +1,9 @@
 import { Check, match, mismatch, undetermined } from './result';
 import { clean, foldDiacritics } from './text';
 
+const hasOwn = (record: object, key: PropertyKey): boolean =>
+  Object.prototype.hasOwnProperty.call(record, key);
+
 const DIGIT: Record<string, number> = {
   không: 0,
   một: 1,
@@ -63,12 +66,12 @@ const TRAILING_FOLDED = new Set(['dong', 'chan']);
 function parseTens(tok: string[]): number {
   if (tok[0] === 'mười') {
     if (tok.length === 1) return 10;
-    if (tok.length === 2 && tok[1] in AFTER_MUOI) {
+    if (tok.length === 2 && hasOwn(AFTER_MUOI, tok[1])) {
       return 10 + AFTER_MUOI[tok[1]];
     }
-  } else if (tok.length >= 2 && tok[1] === 'mươi' && (DIGIT[tok[0]] ?? 0) >= 2) {
+  } else if (tok.length >= 2 && tok[1] === 'mươi' && (hasOwn(DIGIT, tok[0]) ? DIGIT[tok[0]] : 0) >= 2) {
     if (tok.length === 2) return DIGIT[tok[0]] * 10;
-    if (tok.length === 3 && tok[2] in AFTER_MUOI_TENS) {
+    if (tok.length === 3 && hasOwn(AFTER_MUOI_TENS, tok[2])) {
       return DIGIT[tok[0]] * 10 + AFTER_MUOI_TENS[tok[2]];
     }
   }
@@ -78,7 +81,7 @@ function parseTens(tok: string[]): number {
 function parseGroup(tok: string[], first: boolean, tail: boolean): number {
   const tramIdx = tok.indexOf('trăm');
   if (tramIdx !== -1) {
-    if (tramIdx !== 1 || !(tok[0] in DIGIT)) {
+    if (tramIdx !== 1 || !(hasOwn(DIGIT, tok[0]))) {
       throw new Error(`ill-formed hundreds: "${tok.join(' ')}"`);
     }
     const hundreds = DIGIT[tok[0]];
@@ -88,23 +91,23 @@ function parseGroup(tok: string[], first: boolean, tail: boolean): number {
     const rest = tok.slice(2);
     if (rest.length === 0) return hundreds * 100;
     if (LINH.has(rest[0])) {
-      if (rest.length === 2 && rest[1] in AFTER_LINH) {
+      if (rest.length === 2 && hasOwn(AFTER_LINH, rest[1])) {
         return hundreds * 100 + AFTER_LINH[rest[1]];
       }
       throw new Error(`ill-formed 'linh': "${rest.join(' ')}"`);
     }
-    if (rest.length === 1 && rest[0] in DIGIT) {
+    if (rest.length === 1 && hasOwn(DIGIT, rest[0])) {
       throw new Error(`bare digit after 'trăm' is ambiguous: "${tok.join(' ')}"`);
     }
     return hundreds * 100 + parseTens(rest);
   }
   if (LINH.has(tok[0])) {
-    if (first || tok.length !== 2 || !(tok[1] in AFTER_LINH)) {
+    if (first || tok.length !== 2 || !(hasOwn(AFTER_LINH, tok[1]))) {
       throw new Error(`ill-formed 'linh': "${tok.join(' ')}"`);
     }
     return AFTER_LINH[tok[1]];
   }
-  if (tok.length === 1 && tok[0] in DIGIT) {
+  if (tok.length === 1 && hasOwn(DIGIT, tok[0])) {
     if (tail) {
       throw new Error(`bare digit after a scale word is ambiguous: "${tok[0]}"`);
     }
@@ -118,7 +121,7 @@ function parseRecursive(tok: string[], first: boolean, tail: boolean): number {
   for (const scaleVal of [1e9, 1e6, 1e3]) {
     const positions: number[] = [];
     tok.forEach((t, idx) => {
-      if (SCALES[t] === scaleVal) positions.push(idx);
+      if (hasOwn(SCALES, t) && SCALES[t] === scaleVal) positions.push(idx);
     });
     if (positions.length === 0) continue;
     const i = positions[positions.length - 1];
@@ -154,9 +157,9 @@ export function parseNumberWords(text: string): number {
   }
   const unknown = tok.filter(
     (t) =>
-      !(t in DIGIT) &&
-      !(t in AFTER_MUOI_TENS) &&
-      !(t in SCALES) &&
+      !hasOwn(DIGIT, t) &&
+      !hasOwn(AFTER_MUOI_TENS, t) &&
+      !hasOwn(SCALES, t) &&
       !LINH.has(t) &&
       t !== 'mười' &&
       t !== 'mươi' &&
