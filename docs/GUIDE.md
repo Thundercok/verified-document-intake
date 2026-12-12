@@ -64,7 +64,7 @@ When changing these contracts, update the corresponding UI caller and keep inval
 - Keep private scans and raw outputs outside version control.
 - Use synthetic or properly anonymized fixtures in public examples and CI.
 - Review staged files before every commit. Existing `.gitignore` patterns reduce accidental inclusion but do not guarantee that sensitive material is absent.
-- The server currently binds to `0.0.0.0`. Treat it as a local development/research tool; do not expose it to an untrusted network without authentication, authorization, and a data-exposure review.
+- The server binds to `127.0.0.1` by default. Setting `HOST=0.0.0.0` exposes it on all network interfaces; do not do this on an untrusted network because the API has no authentication or authorization.
 - The HTML page currently requests fonts from Google Fonts. If a fully offline browser experience is required, vendor an appropriately licensed font or use system fonts and remove the external font request.
 
 ## 5. Research integrity

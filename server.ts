@@ -383,9 +383,10 @@ async function createServer() {
     });
   }
 
+  const host = process.env.HOST ?? '127.0.0.1';
   const port = Number(process.env.PORT ?? 3000);
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`Verified Document Intake workbench listening on http://0.0.0.0:${port}`);
+  app.listen(port, host, () => {
+    console.log(`Verified Document Intake workbench listening on http://${host}:${port}`);
   });
 }
 
