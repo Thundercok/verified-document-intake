@@ -27,6 +27,9 @@ export interface VbcpDocument {
   url: string;
 }
 
+const hasOwn = (record: object, key: PropertyKey): boolean =>
+  Object.prototype.hasOwnProperty.call(record, key);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -53,8 +56,8 @@ function validateDatePair(value: unknown, field: string, errors: string[]): void
   }
 }
 
-function validateDocument(value: unknown): value is VbcpDocument {
-  if (!isRecord(value)) return false;
+function validateDocument(value: unknown): string[] {
+  if (!isRecord(value)) return ['record must be an object'];
   const errors: string[] = [];
 
   for (const key of ['doc_id', 'doc_type', 'pdf_sha256', 'url']) {
@@ -93,15 +96,15 @@ function validateDocument(value: unknown): value is VbcpDocument {
         continue;
       }
       for (const key of ['date', 'number']) {
-        if (key in gate && !nullableString(gate, key)) {
+        if (hasOwn(gate, key) && !nullableString(gate, key)) {
           errors.push(`gates.${gateName}.${key} must be a string or null`);
         }
       }
-      if ('stage' in gate && !finiteNumber(gate, 'stage')) {
+      if (hasOwn(gate, 'stage') && !finiteNumber(gate, 'stage')) {
         errors.push(`gates.${gateName}.stage must be a finite number`);
       }
       for (const key of ['agree', 'ok_page', 'ok_listing']) {
-        if (key in gate && typeof gate[key] !== 'boolean') {
+        if (hasOwn(gate, key) && typeof gate[key] !== 'boolean') {
           errors.push(`gates.${gateName}.${key} must be a boolean`);
         }
       }
@@ -118,14 +121,14 @@ function validateDocument(value: unknown): value is VbcpDocument {
     }
   }
 
-  return errors.length === 0;
+  return errors;
 }
 
 export function parseVbcpJsonl(raw: string, source = 'documents.jsonl'): VbcpDocument[] {
   const documents: VbcpDocument[] = [];
   const seenIds = new Map<string, number>();
 
-  for (const [index, line] of raw.split(/\\r?\\n/).entries()) {
+  for (const [index, line] of raw.split(/\r?\n/).entries()) {
     const lineNumber = index + 1;
     if (!line.trim()) continue;
 
@@ -137,18 +140,22 @@ export function parseVbcpJsonl(raw: string, source = 'documents.jsonl'): VbcpDoc
       throw new Error(`${source}:${lineNumber}: invalid JSON: ${detail}`);
     }
 
-    if (!validateDocument(parsed)) {
-      throw new Error(`${source}:${lineNumber}: record does not match the VBCP-NumDate document schema`);
-    }
-
-    const previousLine = seenIds.get(parsed.doc_id);
-    if (previousLine !== undefined) {
+    const validationErrors = validateDocument(parsed);
+    if (validationErrors.length > 0) {
       throw new Error(
-        `${source}:${lineNumber}: duplicate doc_id "${parsed.doc_id}" (first seen on line ${previousLine})`,
+        `${source}:${lineNumber}: invalid VBCP-NumDate record: ${validationErrors.join('; ')}`,
       );
     }
-    seenIds.set(parsed.doc_id, lineNumber);
-    documents.push(parsed);
+
+    const document = parsed as VbcpDocument;
+    const previousLine = seenIds.get(document.doc_id);
+    if (previousLine !== undefined) {
+      throw new Error(
+        `${source}:${lineNumber}: duplicate doc_id "${document.doc_id}" (first seen on line ${previousLine})`,
+      );
+    }
+    seenIds.set(document.doc_id, lineNumber);
+    documents.push(document);
   }
 
   return documents;
