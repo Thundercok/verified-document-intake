@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parseVbcpJsonl } from '../src/lib/dataset/vbcpJsonl';
 
@@ -132,4 +133,14 @@ test('VBCP JSONL parser rejects invalid records and duplicate document IDs', () 
     () => parseVbcpJsonl(duplicate, 'fixture.jsonl'),
     /fixture\.jsonl:2: duplicate doc_id "vbcp-test-0001" \(first seen on line 1\)/,
   );
+});
+
+
+test('committed VBCP-NumDate corpus passes strict schema and uniqueness validation', () => {
+  const raw = readFileSync('dataset/vbcp-numdate/documents.jsonl', 'utf8');
+  const documents = parseVbcpJsonl(raw, 'dataset/vbcp-numdate/documents.jsonl');
+  const uniqueIds = new Set(documents.map((document) => document.doc_id));
+
+  assert.ok(documents.length > 0, 'the committed corpus should not be empty');
+  assert.equal(uniqueIds.size, documents.length, 'every document ID should be unique');
 });
