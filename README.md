@@ -45,7 +45,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The development command starts the Express server and mounts Vite middleware. The server currently listens on `0.0.0.0` and uses port `3000` by default; set `PORT` to change the port.
+The development command starts the Express server and mounts Vite middleware. The server listens on `127.0.0.1` by default and uses port `3000`; set `PORT` to change the port. Set `HOST` explicitly only when you intend to expose the workbench to another device on a trusted network. The API has no authentication.
 
 ### Verify the build
 
@@ -122,7 +122,7 @@ Start with the source records rather than relying on a headline metric:
 
 - Do not commit real citizen records, CCCD numbers, birth certificates, or unredacted scans.
 - Keep private scans and raw outputs outside version control. The repository's `.gitignore` includes common private-data paths, but **a gitignore rule is not a privacy review**; inspect every file before committing.
-- The current app is a local research workbench, not a hardened multi-user service. The server binds to all network interfaces by default. Do not expose it to an untrusted network without adding appropriate access controls and reviewing the data it serves.
+- The current app is a local research workbench, not a hardened multi-user service. It binds to loopback by default. Setting `HOST=0.0.0.0` exposes it on all network interfaces; do not do this on an untrusted network because the API has no authentication or authorization.
 - The HTML entry point currently loads fonts from Google Fonts, so the browser may make an external request even though the verifier logic runs in the local app.
 
 ## Development checks
