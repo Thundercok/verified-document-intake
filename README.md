@@ -1,20 +1,33 @@
-# `verified-document-intake`: Selective & Verified On-Device Document Digitization
+# Verified Document Intake
 
-Research and engineering repository for **deterministic PDF/OCR intake, field-level uncertainty calibration, and selective abstention** on privacy-sensitive, low-resource administrative documents (e.g., Vietnamese municipal/commune records) running entirely on-device.
+A research workbench for **selective verification of Vietnamese administrative documents**.
 
----
+The project explores a specific safety problem: an OCR or extraction system should not silently accept a plausible-looking value when the evidence is weak. It combines deterministic field checks, explicit accept/abstain decisions, corpus exploration, and audit reporting.
 
-## Contents
+> **Research software, not a production document-processing service.** The repository contains a local web workbench and research artifacts. It does not currently provide the Python `document_intake` package described in some older notes, nor an end-to-end OCR pipeline for arbitrary uploaded documents.
 
-- [Status: what does not work yet](#0-status-what-does-not-work-yet)
-- [Problem Formulation](#1-problem-formulation)
-- [Design Principles](#2-design-principles)
-- [Repository Structure](#3-repository-structure)
-- [Quickstart](#4-quickstart)
+## What is in the workbench?
 
----
+The app has four areas:
 
-## 0. Status: what does not work yet
+| Area | What it lets you inspect or do |
+| --- | --- |
+| **Verification Workbench** | Run deterministic checks for Vietnamese identity-number consistency, tax codes, amounts written in digits and words, dates, addresses, and copied PDF text. |
+| **VBCP-NumDate Corpus** | Explore document metadata, portal labels, text-layer availability, and recorded gate decisions. |
+| **OCR & Gate Audits** | Inspect real-scan risk/coverage results and the separate page-transcription OCR benchmark. |
+| **Form Coverage & Reform** | Explore critical-field coverage across administrative form scenarios and the province-merger mapping represented in the research data. |
+
+The server exposes a small JSON API for the workbench:
+
+- `GET /api/health` — process and dataset-load status.
+- `GET /api/overview` — corpus, audit, and coverage summaries.
+- `GET /api/dataset` — paginated corpus records with optional filters.
+- `GET /api/benchmarks/ocr` — OCR benchmark metrics.
+- `POST /api/verify` — run one of the deterministic verifier groups.
+
+The verifier API accepts a `kind` and a `payload`. The supported kinds are `cccd`, `mst_amount`, `date_address`, and `pdf_text`.
+
+## Audit summary
 
 Updated after every audit run. Bad numbers go here first. Last update: 2026-12-11.
 
@@ -53,84 +66,117 @@ Updated after every audit run. Bad numbers go here first. Last update: 2026-12-1
 | Authentication block on scanned consolidated texts (probe, in-sample, not pre-registered) | **Last page only: 46 of 174 (26%)**, because appendices and blank backs follow the block. Walking backwards: 164 of 174 (94%). The 10 unmatched all have a block: 5 depend on Tesseract's layout mode, 4 garbled words, 1 says "XÁC NHẬN". Only 12 of 164 matches checked by eye. **No number or date read or scored; no pipeline change** | — | Locating looks feasible; accuracy unknown | `audits/real_scans/PROBE_scan_block.md` |
 | CCCD QR silent errors | 0 of 2,526 decodes, but **synthetic codes only**; decode rate 69.8% under blur | 0 errors | GO (upper bound) | `audits/cccd_qr` |
 
-Untested: real CCCD cards, phone photos of real documents, commune-level paperwork, the signer's
-name under a seal.
+## Run locally
 
-### Page-transcription OCR benchmark
+### Requirements
 
-A separate OCR comparison scored 13 existing model/configuration outputs against the 9-page
-human-transcribed public-government scan set. The current best measured configuration is Indra OCR
-with Hough deskew + Otsu (9.45% CER); this tiny set is a smoke check, not a deployment or SOTA claim.
-The full [international-metric report](audits/pii_fulltext/public_ocr_metrics.json), [benchmark
-protocol](audits/pii_fulltext/OCR_BENCHMARK_PROTOCOL.md), and [technology review](audits/pii_fulltext/TECH_RESEARCH.md)
-record the candidates, scoring rules, limitations, and larger datasets whose labels or terms need
-caution. No new manual transcription is required for this benchmark path.
+- Node.js 22 or newer
+- npm
 
----
-
-## 1. Problem Formulation
-
-Given a document page $D$ (digital PDF, scanned raster, or photograph) containing a set of target fields $F = \{f_1, \dots, f_k\}$ (e.g., citizen ID numbers, dates, names, structured clauses), an intake system produces for each field $f_i$:
-$$(\hat{v}_i, \hat{c}_i, a_i) \in \mathcal{V}_i \times [0, 1] \times \{\text{ACCEPT}, \text{ABSTAIN}\}$$
-where $\hat{v}_i$ is the extracted value, $\hat{c}_i$ is a calibrated confidence score derived from multi-engine OCR agreement and deterministic structural invariants, and $a_i$ decides whether to auto-commit or escalate to human review / heavier local VLM verification.
-
-In administrative digitization, **silent errors on identity fields are unacceptable**, whereas escalating 100% of fields eliminates automation value. We study the trade-off using:
-
-1. **Risk–Coverage Curve & AURC:** Selective error rate on accepted fields ($\text{Risk} = \mathbb{P}(\hat{v}_i \ne v_i^* \mid a_i = \text{ACCEPT})$) as a function of automation coverage ($\text{Coverage} = \mathbb{P}(a_i = \text{ACCEPT})$).
-2. **Field Exact Match (EM) & Character Error Rate (CER):** Stratified across clean scans vs. realistic degradation regimes (red ink stamp occlusion, skew, low DPI, mixed handwriting).
-3. **Expected Calibration Error (ECE):** Reliability of raw OCR token confidences vs. cross-engine consensus + deterministic schema/checksum verification.
-
----
-
-## 2. Design Principles
-
-- **Zero hidden imports:** Importing `document_intake` loads no OCR engine, PyQt, LLM, or application code. Optional engines (`pypdf`, Apple Vision via PyObjC, Tesseract) are loaded strictly on demand.
-- **Explicit failure semantics:** Digital PDF reading never silently invokes OCR; encrypted/corrupt/missing PDFs raise typed `PDFReadError` with stable error codes.
-- **Strict privacy boundary:** All inference and verification run 100% offline/on-device. Real citizen PII must never be committed to version control.
-
----
-
-## 3. Repository Structure
-
-```text
-verified-document-intake/
-├── audits/                 # Pre-registered experiments: code + aggregate results (data stays in data/private/)
-├── dataset/                # VBCP-NumDate public release, tier 1: metadata, OCR text, download + build scripts
-├── docs/
-│   ├── RESEARCH_PLAN.md    # Hypotheses, degradation regimes, Risk–Coverage protocol
-│   └── GUIDE.md            # Integration guide (RAT & digitization clients), privacy rules
-├── src/
-│   └── document_intake/
-│       ├── pdf.py          # Digital PDF reader + macOS PDFKit native OCR fallback
-│       ├── tesseract.py    # Tesseract vie+eng TSV token/bbox/confidence runner
-│       ├── paddle_ocr.py   # Optional PP-OCRv6 Vietnamese candidate engine
-│       ├── vision.py       # Apple Vision OCR tokens with top-left pixel bboxes
-│       ├── ocr_paragraphs.py  # Conservative geometry-based OCR soft-wrap joining
-│       └── pdf_text.py     # Ligature/hyphenation cleanup for copied PDF text
-├── tests/                  # Deterministic intake, robustness, and layout contract tests
-├── pyproject.toml          # uv-managed Python 3.11+ package (`document_intake`)
-└── LICENSE                 # MIT License
-```
-
----
-
-## 4. Quickstart
+### Install and start
 
 ```bash
-# Install package + dev tools via uv
-uv sync
-
-# Run unit and robustness contract tests
-uv run pytest
-
-# Lint codebase
-uv run ruff check src tests
+git clone https://github.com/Thundercok/verified-document-intake.git
+cd verified-document-intake
+npm ci
+npm run dev
 ```
 
-As a dependency in downstream applications (e.g., RAT or a local administrative digitization client):
+Open [http://localhost:3000](http://localhost:3000).
 
-```toml
-dependencies = [
-    "verified-document-intake[pdf] @ git+https://github.com/Thundercok/verified-document-intake.git",
-]
+The development command starts the Express server and mounts Vite middleware. The server listens on `127.0.0.1` by default and uses port `3000`; set `PORT` to change the port. Set `HOST` explicitly only when you intend to expose the workbench to another device on a trusted network. The API has no authentication.
+
+### Verify the build
+
+```bash
+npm run lint
+npm run build
 ```
+
+- `npm run lint` runs the TypeScript compiler without emitting files.
+- `npm run build` creates the production frontend in `dist/`.
+- `npm start` serves the production build after it has been built.
+
+Run `npm test` to execute the core verifier contract tests. The CI workflow runs type-checking, verifier tests, and a production build on Node.js 22.
+
+### API smoke checks
+
+With the server running:
+
+```bash
+curl http://localhost:3000/api/health
+curl http://localhost:3000/api/overview
+```
+
+Example deterministic text-cleanup request:
+
+```bash
+curl -X POST http://localhost:3000/api/verify \
+  -H 'Content-Type: application/json' \
+  -d '{"kind":"pdf_text","payload":{"text":"Example copied PDF text"}}'
+```
+
+## How the repository is organized
+
+```text
+.
+├── .github/workflows/       # CI: type-check and production build
+├── audits/                  # Pre-registered protocols, results, and benchmark artifacts
+├── dataset/                 # VBCP-NumDate metadata and OCR-text artifacts
+├── docs/                    # Research plan and developer/privacy guide
+├── research_notes/          # Supporting research notes
+├── reports/                 # Research reports
+├── src/
+│   ├── components/          # Verification, corpus, audit, and coverage UI
+│   ├── data/                # Audit and coverage data used by the UI
+│   └── lib/verify/          # Deterministic Vietnamese field verifiers
+├── server.ts                # Express API and Vite/production server
+├── package.json             # Node scripts and dependencies
+└── vite.config.ts           # Vite configuration
+```
+
+## Research status and limitations
+
+The research record is intentionally not presented as a clean success story. The real-scan evaluations include both successful and failed certification attempts, coverage shortfalls, shared OCR errors, ground-truth/listing disagreements, and reproducibility limitations.
+
+A few important boundaries:
+
+- The latest real-scan evaluation recorded in the audit summary (batch 14, 2026-12-02) **did not meet the pre-registered certification criterion**. Earlier batches also contain failures; do not generalize a passing batch to all documents.
+- Agreement between OCR engines is not proof of correctness: multiple engines have made the same digit or character error.
+- Handwriting remains outside the supported target scope after poor measured results.
+- Real CCCD QR-card evaluation has not been completed; the reported QR pilot used synthetic payloads.
+- The VBCP-NumDate release described by the dataset documentation contains metadata and OCR text, not a validated end-to-end intake dataset with human-corrected labels for every field.
+- Results are bounded by the sampled sources, document types, and audit protocols. They are not a production safety or legal-compliance certification.
+
+Start with the source records rather than relying on a headline metric:
+
+- [Real-scan audit overview](audits/real_scans/README.md)
+- [Real-scan results](audits/real_scans/RESULTS.md)
+- [Real-scan preregistration and protocol](audits/real_scans/PREREG.md)
+- [Public dataset documentation](dataset/README.md)
+- [OCR benchmark protocol](audits/pii_fulltext/OCR_BENCHMARK_PROTOCOL.md)
+- [Research plan](docs/RESEARCH_PLAN.md)
+
+## Privacy and deployment notes
+
+- Do not commit real citizen records, CCCD numbers, birth certificates, or unredacted scans.
+- Keep private scans and raw outputs outside version control. The repository's `.gitignore` includes common private-data paths, but **a gitignore rule is not a privacy review**; inspect every file before committing.
+- The current app is a local research workbench, not a hardened multi-user service. It binds to loopback by default. Setting `HOST=0.0.0.0` exposes it on all network interfaces; do not do this on an untrusted network because the API has no authentication or authorization.
+- The HTML entry point currently loads fonts from Google Fonts, so the browser may make an external request even though the verifier logic runs in the local app.
+
+## Development checks
+
+The GitHub Actions workflow runs:
+
+```bash
+npm ci --no-audit --no-fund
+npm run lint
+npm test
+npm run build
+```
+
+The `tests/` directory covers core selective-gate, Vietnamese text, amount, date, CCCD, tax-code, and copied-PDF-text contracts. Add regression tests alongside changes to verifier behavior.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
