@@ -1,0 +1,5 @@
+{
+  "name": "Verified Document Intake",
+  "description": "Selective and verified on-device Vietnamese document intake workbench: deterministic ID, tax code, date, address, and currency verifiers, VBCP-NumDate dataset explorer, and pre-registered OCR audit benchmarks.",
+  "requestFramePermissions": []
+}
