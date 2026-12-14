@@ -19,3 +19,4 @@ script's own count of `records/b<N>_v<K>.csv`. Truth is the page as adjudicated 
 | 12 | v12 | 387/500, 1 wrong | 387/500, 1 wrong | 387/500, 1 wrong | 77.4% | 1.2% | 0.100 | no | yes |
 | 13 | v13 | 359/500, 0 wrong | 359/500, 0 wrong | 359/500, 0 wrong | 71.8% | 0.8% | 0.027 | yes | yes |
 | 14 | v13 | 382/500, 1 wrong | 382/500, 1 wrong | 382/500, 1 wrong | 76.4% | 1.2% | 0.105 | no | yes |
+| 3 | v13 (in-sample) | — | — | 272/340, 0 wrong | 80.0% | 1.1% | 0.065 | yes | — |
