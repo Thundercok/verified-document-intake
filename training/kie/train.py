@@ -1,0 +1,183 @@
+"""Fine-tune LayoutLMv3 for token classification on FUNSD, CORD v2 or both.
+
+    python -m kie.train --data joint --output-dir runs/joint
+
+Training rows are encoded in overlapping windows (``kie.encode``), so no
+document is cut at ``max_length``. Evaluation merges window predictions back to
+one per word (``kie.evaluate.word_predictions``) and reports entity-level F1
+per test set. ``metrics.json`` in the output directory records the scores and
+every setting that changes them (``key_mode``, ``box_level``, ``max_length``,
+``stride``), so results stay comparable.
+
+Needs ``torch`` and ``accelerate`` besides ``requirements.txt``; a GPU is
+assumed for full runs. ``--max-train-docs`` / ``--max-eval-docs`` and
+``--max-steps`` make a small smoke run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any, Sequence
+
+DATA_CHOICES = ("funsd", "cord", "joint")
+MODEL_COLUMNS = ["input_ids", "attention_mask", "bbox", "pixel_values", "labels"]
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--data", choices=DATA_CHOICES, default="joint")
+    parser.add_argument("--model", default="microsoft/layoutlmv3-base")
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--key-mode", choices=("o", "key", "merge"), default="o")
+    parser.add_argument("--box-level", choices=("word", "line"), default="word")
+    parser.add_argument("--max-length", type=int, default=512)
+    parser.add_argument("--stride", type=int, default=128)
+    parser.add_argument("--epochs", type=float, default=20.0)
+    parser.add_argument("--max-steps", type=int, default=-1, help="overrides --epochs when > 0")
+    parser.add_argument("--learning-rate", type=float, default=1e-5)
+    parser.add_argument("--batch-size", type=int, default=2)
+    parser.add_argument("--grad-accum", type=int, default=1)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--max-train-docs", type=int, default=None, help="per source dataset")
+    parser.add_argument("--max-eval-docs", type=int, default=None, help="per test set")
+    parser.add_argument("--fp16", action="store_true")
+    args = parser.parse_args(argv)
+    if not 0 <= args.stride < args.max_length:
+        parser.error("--stride must be in [0, --max-length)")
+    return args
+
+
+def _head(split: Any, limit: int | None) -> Any:
+    return split if limit is None else split.select(range(min(limit, len(split))))
+
+
+def load_splits(args: argparse.Namespace) -> tuple[list[str], Any, dict[str, Any]]:
+    """Label names, the training split and ``{name: test split}`` in the joint schema."""
+    from datasets import concatenate_datasets, load_dataset
+
+    from .joint import convert_cord_split, cord_label_names_from_split, merge_label_names, remap_funsd_split
+
+    use_funsd = args.data in ("funsd", "joint")
+    use_cord = args.data in ("cord", "joint")
+    funsd = load_dataset("nielsr/funsd") if use_funsd else None
+    cord = load_dataset("naver-clova-ix/cord-v2") if use_cord else None
+
+    funsd_names = funsd["train"].features["ner_tags"].feature.names if funsd else ["O"]
+    cord_names = (
+        cord_label_names_from_split(cord["train"], cord["validation"], cord["test"], key_mode=args.key_mode)
+        if cord else ["O"]
+    )
+    label_names = merge_label_names(funsd_names, cord_names)
+
+    train_parts, tests = [], {}
+    if funsd:
+        train_parts.append(remap_funsd_split(_head(funsd["train"], args.max_train_docs), label_names))
+        tests["funsd-test"] = remap_funsd_split(_head(funsd["test"], args.max_eval_docs), label_names)
+    if cord:
+        convert = dict(label_names=label_names, box_level=args.box_level, key_mode=args.key_mode)
+        train_parts.append(convert_cord_split(_head(cord["train"], args.max_train_docs), **convert))
+        tests["cord-test"] = convert_cord_split(_head(cord["test"], args.max_eval_docs), **convert)
+    train = concatenate_datasets(train_parts) if len(train_parts) > 1 else train_parts[0]
+    return label_names, train, tests
+
+
+def to_windows(split: Any, processor: Any, args: argparse.Namespace) -> Any:
+    from .encode import make_window_mapper
+
+    return split.map(
+        make_window_mapper(processor, max_length=args.max_length, stride=args.stride),
+        batched=True, batch_size=8, remove_columns=split.column_names,
+    )
+
+
+def score_split(trainer: Any, split: Any, windows: Any, label_names: Sequence[str]) -> dict[str, Any]:
+    """Predict every window, merge to words, entity-level scores."""
+    from .evaluate import entity_scores, word_predictions
+
+    output = trainer.predict(windows.select_columns(MODEL_COLUMNS))
+    predicted_ids = output.predictions.argmax(-1).tolist()
+    per_word = word_predictions(
+        windows["id"], windows["word_index"], predicted_ids,
+        {row_id: len(words) for row_id, words in zip(split["id"], split["words"])},
+    )
+    gold = {row_id: [label_names[t] for t in tags] for row_id, tags in zip(split["id"], split["ner_tags"])}
+    predicted = {doc: [label_names[i] for i in ids] for doc, ids in per_word.items()}
+    return entity_scores(gold, predicted)
+
+
+def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
+    args = parse_args(argv)
+    from transformers import (
+        LayoutLMv3ForTokenClassification, LayoutLMv3Processor, Trainer, TrainingArguments,
+        default_data_collator, set_seed,
+    )
+
+    set_seed(args.seed)
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    label_names, train, tests = load_splits(args)
+    processor = LayoutLMv3Processor.from_pretrained(args.model, apply_ocr=False)
+    train_windows = to_windows(train, processor, args).select_columns(MODEL_COLUMNS).with_format("torch")
+    test_windows = {name: to_windows(split, processor, args) for name, split in tests.items()}
+
+    model = LayoutLMv3ForTokenClassification.from_pretrained(
+        args.model,
+        num_labels=len(label_names),
+        id2label=dict(enumerate(label_names)),
+        label2id={name: index for index, name in enumerate(label_names)},
+    )
+    training_args = TrainingArguments(
+        output_dir=str(output_dir),
+        num_train_epochs=args.epochs,
+        max_steps=args.max_steps,
+        learning_rate=args.learning_rate,
+        per_device_train_batch_size=args.batch_size,
+        per_device_eval_batch_size=args.batch_size,
+        gradient_accumulation_steps=args.grad_accum,
+        warmup_steps=0.1,  # a float in [0, 1) is a ratio of total steps
+        weight_decay=0.01,
+        logging_steps=10,
+        save_strategy="no",
+        report_to="none",
+        fp16=args.fp16,
+        seed=args.seed,
+        remove_unused_columns=False,
+    )
+    trainer = Trainer(
+        model=model, args=training_args, train_dataset=train_windows,
+        data_collator=default_data_collator,
+    )
+    train_result = trainer.train()
+    trainer.save_model(str(output_dir / "model"))
+    processor.save_pretrained(str(output_dir / "model"))
+
+    metrics: dict[str, Any] = {
+        "settings": {
+            "data": args.data, "model": args.model, "key_mode": args.key_mode, "box_level": args.box_level,
+            "max_length": args.max_length, "stride": args.stride, "epochs": args.epochs,
+            "max_steps": args.max_steps, "learning_rate": args.learning_rate, "batch_size": args.batch_size,
+            "grad_accum": args.grad_accum, "seed": args.seed,
+            "train_documents": len(train), "train_windows": len(train_windows),
+            "max_train_docs": args.max_train_docs, "max_eval_docs": args.max_eval_docs,
+        },
+        "train_loss": train_result.training_loss,
+        "label_names": label_names,
+        "test": {
+            name: {"documents": len(split), "windows": len(test_windows[name]),
+                   **score_split(trainer, split, test_windows[name], label_names)}
+            for name, split in tests.items()
+        },
+    }
+    (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2, ensure_ascii=False), encoding="utf-8")
+    for name, scores in metrics["test"].items():
+        overall = scores["overall"]
+        print(f"{name}: entity F1 {overall['f1']:.4f} (P {overall['precision']:.4f}, "
+              f"R {overall['recall']:.4f}, {overall['correct']}/{overall['gold']} gold entities)")
+    return metrics
+
+
+if __name__ == "__main__":
+    main()
