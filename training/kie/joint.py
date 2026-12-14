@@ -37,7 +37,7 @@ def _check_bio_names(names: Sequence[str], source: str) -> None:
 
 
 def validate_layout_record(record: dict[str, Any], num_labels: int) -> None:
-    """Reject rows LayoutLMv3 would embed wrongly: misaligned lists, boxes off the 0-1000 grid."""
+    """Reject rows LayoutLMv3 would embed wrongly: misaligned lists, boxes off the 0-1000 grid or with zero area."""
     words, bboxes, tags = record["words"], record["bboxes"], record["ner_tags"]
     where = record.get("id", "<no id>")
     if not (len(words) == len(bboxes) == len(tags)):
@@ -50,6 +50,8 @@ def validate_layout_record(record: dict[str, Any], num_labels: int) -> None:
         x0, y0, x1, y1 = box
         if not (0 <= x0 <= x1 <= BBOX_SCALE and 0 <= y0 <= y1 <= BBOX_SCALE):
             raise ValueError(f"{where}: bbox {index} {list(box)} is not a 0-{BBOX_SCALE} box")
+        if x0 == x1 or y0 == y1:
+            raise ValueError(f"{where}: bbox {index} {list(box)} has zero width or height")
     for index, tag in enumerate(tags):
         if not 0 <= tag < num_labels:
             raise ValueError(f"{where}: ner_tag {index} = {tag} outside {num_labels} labels")
