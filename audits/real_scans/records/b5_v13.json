@@ -1,0 +1,33 @@
+{
+ "batch": 5,
+ "version": 13,
+ "commit": "594af42fcf8910cf36c595654b89ab00bdf8f98b",
+ "in_sample": true,
+ "returncode": 0,
+ "inputs": {
+  "docs.json": "b3d3a6c63d0afb85012e1294c20787f93506c12338139796f2ee543d5a9ad313",
+  "ocr.json": "79382146f226f51d11358e26418ab15691bf664765b7eb7915a456cf1bd2e086",
+  "qwen.jsonl": "9a381d0f8f7f75062442817b44ca104817d47a494e4cad6ae501b6e46df06154",
+  "qwen_full.jsonl": null,
+  "qwen_auth.jsonl": null,
+  "qwen_auth7.jsonl": null,
+  "qwen_passed.jsonl": null,
+  "gemma_num.jsonl": "7e54bf89118b4bfb9a491254260aa37590a82fad8c1b55aac8cfd7dd184cd0a3",
+  "fulltext.jsonl": "7a708709a7ab7e493522d728433dc35ca7af777cdef956793e6fd8e2b910898e",
+  "adjudication.json": "ae22d18534ffc4e5c92a4f58ad28419142629369a3977a2671ae598f2377ddd9",
+  "spot_check.json": "432d0688912df5f5e623dc1eff4538efe32edd8b9458eee9a0fd7cf1d90ab80d"
+ },
+ "records_sha256": "4a4863d310e0538a79e36ff71ed381e40dbb66a4baed3884aeca993f457e6771",
+ "recount": {
+  "accepted": 342,
+  "n": 500,
+  "wrong": 0,
+  "coverage": 0.684,
+  "upper": 0.008721198871510445,
+  "p": 0.03215411438303844,
+  "certified": true
+ },
+ "frozen_code": null,
+ "claim": null,
+ "reproduces": null
+}
