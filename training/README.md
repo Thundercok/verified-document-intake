@@ -82,8 +82,11 @@ per document.
 ```python
 from kie.evaluate import entity_scores, word_predictions
 
-pred_ids = logits.argmax(-1)  # one row per window, from the model
-per_word = word_predictions(windows["id"], windows["word_index"], pred_ids,
+test = convert_cord_split(cord["test"], labels)
+test_windows = test.map(make_window_mapper(processor), batched=True,
+                        remove_columns=test.column_names)
+pred_ids = logits.argmax(-1)  # model output for test_windows, one row per window
+per_word = word_predictions(test_windows["id"], test_windows["word_index"], pred_ids,
                             {row["id"]: len(row["words"]) for row in test})
 gold = {row["id"]: [labels[t] for t in row["ner_tags"]] for row in test}
 scores = entity_scores(gold, {doc: [labels[i] for i in ids] for doc, ids in per_word.items()})
@@ -133,6 +136,18 @@ pipeline runs":
 ```bash
 python -m kie.train --data joint --output-dir runs/smoke \
   --max-train-docs 4 --max-eval-docs 4 --max-steps 4
+```
+
+A short CPU run on 2026-12-14 checks that the model learns, not just that it
+runs: CORD only, first 200 train documents, 75 steps of batch 4 (1.5 epochs),
+learning rate 5e-5, defaults otherwise. On the full CORD test split (100
+documents) it reached entity F1 0.5728 (P 0.5641, R 0.5819, 757 of 1301 gold
+entities), train loss 1.963. This is a sanity check, not a baseline: a full
+run trains on all data for 20 epochs.
+
+```bash
+python -m kie.train --data cord --output-dir runs/cpu-cord \
+  --max-train-docs 200 --max-steps 75 --batch-size 4 --learning-rate 5e-5
 ```
 
 ## Tests
