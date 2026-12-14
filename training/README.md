@@ -10,6 +10,8 @@ workbench and is not used by the web app.
   datasets to one `datasets.Features` schema so they can be concatenated.
 - `kie/encode.py` encodes rows for LayoutLMv3 in overlapping windows, so
   documents longer than `max_length` tokens are split instead of cut off.
+- `kie/evaluate.py` turns window predictions back into one prediction per word
+  and computes entity-level precision, recall and F1.
 
 ## Conversion rules
 
@@ -72,6 +74,26 @@ contains it; every other position is `-100`. Each output row keeps the source
 can be mapped back to words and scored once per word. With the defaults, the
 FUNSD test split becomes 55 windows from 50 documents and CORD stays one window
 per document.
+
+### Evaluation
+
+```python
+from kie.evaluate import entity_scores, word_predictions
+
+pred_ids = logits.argmax(-1)  # one row per window, from the model
+per_word = word_predictions(windows["id"], windows["word_index"], pred_ids,
+                            {row["id"]: len(row["words"]) for row in test})
+gold = {row["id"]: [labels[t] for t in row["ner_tags"]] for row in test}
+scores = entity_scores(gold, {doc: [labels[i] for i in ids] for doc, ids in per_word.items()})
+scores["overall"]["f1"]
+```
+
+Spans follow conlleval rules (the default mode of `seqeval`). On 2026-12-14
+`entity_scores` matched `seqeval` 1.2.2 precision, recall and F1 to six
+decimals on randomly corrupted FUNSD and CORD test predictions. Feeding the
+gold labels through the windows gives F1 1.0 on both test splits. Without
+windows (first 512 tokens only), even perfect predictions reach FUNSD test
+F1 0.9927, because 27 of 1998 entities fall past the cut.
 
 ### Comparing with published CORD scores
 
