@@ -29,6 +29,9 @@ OUTSIDE_LABEL = "O"
 QUAD_KEYS = ("x1", "y1", "x2", "y2", "x3", "y3", "x4", "y4")
 BOX_LEVELS = ("word", "line")
 BoxLevel = Literal["word", "line"]
+KEY_SUFFIX = ".KEY"
+KEY_MODES = ("o", "key", "merge")
+KeyMode = Literal["o", "key", "merge"]
 
 
 class CordFormatError(ValueError):
@@ -69,16 +72,24 @@ class ConversionStats:
     dropped_empty_words: int
     dropped_empty_lines: int
     clamped_boxes: int
+    dropped_outside_words: int = 0
+    key_words: int = 0
 
 
 @dataclass(frozen=True)
 class BioExample:
-    """One document as parallel word / box / BIO-label lists."""
+    """One document as parallel word / box / BIO-label / is_key / line-index lists.
+
+    ``is_key`` and ``line_index`` keep what the label scheme may hide, so a
+    different ``key_mode`` can be derived later without re-reading CORD.
+    """
 
     words: list[str]
     bboxes: list[list[int]]
     labels: list[str]
     stats: ConversionStats
+    is_key: list[bool]
+    line_index: list[int]
 
 
 def _is_number(value: Any) -> bool:
@@ -222,6 +233,44 @@ def line_bio_labels(category: str, word_count: int) -> list[str]:
     return [f"{'B' if index == 0 else 'I'}-{entity}" for index in range(word_count)]
 
 
+def word_entity(category: str, is_key: bool, key_mode: KeyMode) -> str | None:
+    """Entity for one word under ``key_mode``; ``None`` means ``O``.
+
+    * ``"o"``: key words (``is_key = 1``, e.g. ``TOTAL``) are ``O``; the span
+      holds only the value, matching ``gt_parse``.
+    * ``"key"``: key words get their own entity, ``<CATEGORY>.KEY``.
+    * ``"merge"``: key words share the value's entity (the original d51d422
+      behaviour).
+    """
+    entity = category_to_entity(category)
+    if not is_key or key_mode == "merge":
+        return entity
+    if key_mode == "key":
+        return entity + KEY_SUFFIX
+    return None
+
+
+def line_bio_labels_with_keys(category: str, key_flags: Sequence[bool], key_mode: KeyMode) -> list[str]:
+    """BIO labels for one line: a new ``B-`` whenever the entity changes, ``O`` resets."""
+    labels: list[str] = []
+    previous: str | None = None
+    for is_key in key_flags:
+        entity = word_entity(category, is_key, key_mode)
+        if entity is None:
+            labels.append(OUTSIDE_LABEL)
+        else:
+            labels.append(f"{'I' if entity == previous else 'B'}-{entity}")
+        previous = entity
+    return labels
+
+
+def quad_outside_image(quad: Sequence[float], size: ImageSize) -> bool:
+    """True when the quad's hull has no area inside the image (clamping would give a zero-width box)."""
+    xs = quad[0::2]
+    ys = quad[1::2]
+    return max(xs) <= 0 or min(xs) >= size.width or max(ys) <= 0 or min(ys) >= size.height
+
+
 def union_bbox(
     boxes: Sequence[tuple[float, float, float, float]]
 ) -> tuple[float, float, float, float]:
@@ -235,26 +284,40 @@ def union_bbox(
     )
 
 
-def convert_document(document: CordDocument, *, box_level: BoxLevel = "word") -> BioExample:
-    """One BIO span per ``valid_line``; empty-text words are dropped first.
+def convert_document(
+    document: CordDocument,
+    *,
+    box_level: BoxLevel = "word",
+    key_mode: KeyMode = "o",
+) -> BioExample:
+    """BIO spans per ``valid_line``; empty-text and fully off-image words are dropped first.
 
     ``box_level="line"`` gives every word of a line the union of that line's
-    (clamped) word boxes instead of its own box.
+    (clamped) word boxes, key words included, instead of its own box.
+    ``key_mode`` decides how ``is_key`` words are labelled (see ``word_entity``).
     """
     if box_level not in BOX_LEVELS:
         raise ValueError(f"box_level must be one of {BOX_LEVELS}, got {box_level!r}")
+    if key_mode not in KEY_MODES:
+        raise ValueError(f"key_mode must be one of {KEY_MODES}, got {key_mode!r}")
     words: list[str] = []
     bboxes: list[list[int]] = []
     labels: list[str] = []
-    dropped_words = dropped_lines = clamped = 0
+    key_flags: list[bool] = []
+    line_indices: list[int] = []
+    dropped_words = dropped_lines = clamped = dropped_outside = 0
 
-    for line in document.lines:
-        kept = [word for word in line.words if word.text.strip()]
-        dropped_words += len(line.words) - len(kept)
+    for line_index, line in enumerate(document.lines):
+        non_empty = [word for word in line.words if word.text.strip()]
+        dropped_words += len(line.words) - len(non_empty)
+        kept = [word for word in non_empty if not quad_outside_image(word.quad, document.image_size)]
+        dropped_outside += len(non_empty) - len(kept)
         if not kept:
             dropped_lines += 1
             continue
-        labels.extend(line_bio_labels(line.category, len(kept)))
+        labels.extend(line_bio_labels_with_keys(line.category, [word.is_key for word in kept], key_mode))
+        key_flags.extend(word.is_key for word in kept)
+        line_indices.extend(line_index for _ in kept)
         pixel_boxes = []
         for word in kept:
             pixel_box, was_clamped = quad_to_pixel_bbox(word.quad, document.image_size)
@@ -273,14 +336,22 @@ def convert_document(document: CordDocument, *, box_level: BoxLevel = "word") ->
         dropped_empty_words=dropped_words,
         dropped_empty_lines=dropped_lines,
         clamped_boxes=clamped,
+        dropped_outside_words=dropped_outside,
+        key_words=sum(key_flags),
     )
-    return BioExample(words=words, bboxes=bboxes, labels=labels, stats=stats)
+    return BioExample(
+        words=words, bboxes=bboxes, labels=labels, stats=stats,
+        is_key=key_flags, line_index=line_indices,
+    )
 
 
 def convert_ground_truth(
-    ground_truth: str | Mapping[str, Any], *, box_level: BoxLevel = "word"
+    ground_truth: str | Mapping[str, Any],
+    *,
+    box_level: BoxLevel = "word",
+    key_mode: KeyMode = "o",
 ) -> BioExample:
-    return convert_document(parse_ground_truth(ground_truth), box_level=box_level)
+    return convert_document(parse_ground_truth(ground_truth), box_level=box_level, key_mode=key_mode)
 
 
 def collect_categories(ground_truths: Iterable[str | Mapping[str, Any]]) -> list[str]:
@@ -288,6 +359,26 @@ def collect_categories(ground_truths: Iterable[str | Mapping[str, Any]]) -> list
     found: set[str] = set()
     for ground_truth in ground_truths:
         found.update(line.category for line in parse_ground_truth(ground_truth).lines)
+    return sorted(found)
+
+
+def collect_entities(
+    ground_truths: Iterable[str | Mapping[str, Any]], *, key_mode: KeyMode = "o"
+) -> list[str]:
+    """Sorted entity names ``convert_document`` can emit under ``key_mode``.
+
+    Every category is listed in every mode, so ``"o"`` and ``"merge"`` share
+    one label list; ``"key"`` adds ``<CATEGORY>.KEY`` for categories that have
+    at least one non-empty key word.
+    """
+    if key_mode not in KEY_MODES:
+        raise ValueError(f"key_mode must be one of {KEY_MODES}, got {key_mode!r}")
+    found: set[str] = set()
+    for ground_truth in ground_truths:
+        for line in parse_ground_truth(ground_truth).lines:
+            found.add(category_to_entity(line.category))
+            if key_mode == "key" and any(word.is_key and word.text.strip() for word in line.words):
+                found.add(category_to_entity(line.category) + KEY_SUFFIX)
     return sorted(found)
 
 
@@ -323,10 +414,11 @@ def to_funsd_record(
     *,
     record_id: str | None = None,
     box_level: BoxLevel = "word",
+    key_mode: KeyMode = "o",
 ) -> dict[str, Any]:
     """FUNSD-shaped dict: ``id``, ``words``, ``bboxes``, ``ner_tags`` (ids)."""
     document = parse_ground_truth(ground_truth)
-    example = convert_document(document, box_level=box_level)
+    example = convert_document(document, box_level=box_level, key_mode=key_mode)
     if record_id is None:
         record_id = f"cord-{document.split or 'unknown'}-{document.image_id}"
     return {

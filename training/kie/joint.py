@@ -11,10 +11,11 @@ from typing import TYPE_CHECKING, Any, Sequence
 from .cord_bio import (
     BBOX_SCALE,
     BoxLevel,
+    KeyMode,
     OUTSIDE_LABEL,
     CordFormatError,
     bio_label_names,
-    collect_categories,
+    collect_entities,
     convert_document,
     encode_labels,
     parse_ground_truth,
@@ -86,10 +87,13 @@ def remap_tag_ids(
     return remapped
 
 
-def cord_label_names_from_split(*splits: "Dataset") -> list[str]:
-    """CORD BIO label list from every ``ground_truth`` in the given splits."""
+def cord_label_names_from_split(*splits: "Dataset", key_mode: KeyMode = "o") -> list[str]:
+    """CORD BIO label list from every ``ground_truth`` in the given splits.
+
+    Use the same ``key_mode`` here and in ``convert_cord_split``.
+    """
     ground_truths = (gt for split in splits for gt in split["ground_truth"])
-    return bio_label_names(collect_categories(ground_truths))
+    return bio_label_names(collect_entities(ground_truths, key_mode=key_mode))
 
 
 def funsd_compatible_features(label_names: Sequence[str]) -> "Features":
@@ -111,6 +115,7 @@ def _cord_row_to_funsd(
     label_names: Sequence[str],
     check_image_size: bool,
     box_level: BoxLevel,
+    key_mode: KeyMode,
 ) -> dict[str, Any]:
     document = parse_ground_truth(example["ground_truth"])
     image = example.get("image")
@@ -121,7 +126,7 @@ def _cord_row_to_funsd(
                 f"image {document.split}/{document.image_id} is {image.size}, "
                 f"meta.image_size says {expected}"
             )
-    converted = convert_document(document, box_level=box_level)
+    converted = convert_document(document, box_level=box_level, key_mode=key_mode)
     record = {
         "id": f"cord-{document.split or 'unknown'}-{document.image_id}",
         "words": converted.words,
@@ -138,11 +143,13 @@ def convert_cord_split(
     *,
     check_image_size: bool = True,
     box_level: BoxLevel = "word",
+    key_mode: KeyMode = "o",
 ) -> "Dataset":
     """``naver-clova-ix/cord-v2`` split -> FUNSD-schema split over ``label_names``.
 
     ``box_level="line"`` gives each word its CORD line's box; FUNSD rows keep
-    their own (word-level) boxes either way.
+    their own (word-level) boxes either way. ``key_mode`` must match the one
+    ``label_names`` was built with.
     """
     converted = split.map(
         _cord_row_to_funsd,
@@ -150,6 +157,7 @@ def convert_cord_split(
             "label_names": list(label_names),
             "check_image_size": check_image_size,
             "box_level": box_level,
+            "key_mode": key_mode,
         },
         remove_columns=["ground_truth"],
     )
