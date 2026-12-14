@@ -1,0 +1,337 @@
+"""Convert CORD v2 ``valid_line`` annotations to word-level BIO tags.
+
+The output has the same shape as ``nielsr/funsd`` rows (``words``,
+``bboxes`` normalised to 0-1000 as ``[x0, y0, x1, y1]``, ``ner_tags``), so
+CORD and FUNSD can feed one ``LayoutLMv3Processor(apply_ocr=False)``.
+
+Schema checked against ``naver-clova-ix/cord-v2`` (test rows 0 and 1) and
+``nielsr/funsd`` on 2026-12-14:
+
+* CORD ``ground_truth`` is a JSON string with ``meta.image_size`` (pixels)
+  and ``valid_line``: a list of lines, each with ``category`` and ``words``;
+  each word has ``text``, ``is_key`` and a ``quad`` with keys x1..x4, y1..y4.
+* FUNSD ``bboxes`` are already normalised to 0-1000 (row 0 of the test split
+  has x = 839 on a 754-pixel-wide image).
+
+This module only uses the standard library so it can be tested without the
+training stack.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass
+from typing import Any, Iterable, Literal, Mapping, Sequence
+
+BBOX_SCALE = 1000
+OUTSIDE_LABEL = "O"
+QUAD_KEYS = ("x1", "y1", "x2", "y2", "x3", "y3", "x4", "y4")
+BOX_LEVELS = ("word", "line")
+BoxLevel = Literal["word", "line"]
+
+
+class CordFormatError(ValueError):
+    """A CORD ground-truth record does not have the expected structure."""
+
+
+@dataclass(frozen=True)
+class ImageSize:
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class CordWord:
+    text: str
+    quad: tuple[float, float, float, float, float, float, float, float]
+    is_key: bool
+
+
+@dataclass(frozen=True)
+class CordLine:
+    category: str
+    words: tuple[CordWord, ...]
+
+
+@dataclass(frozen=True)
+class CordDocument:
+    image_size: ImageSize
+    lines: tuple[CordLine, ...]
+    image_id: int | None
+    split: str | None
+
+
+@dataclass(frozen=True)
+class ConversionStats:
+    lines: int
+    words: int
+    dropped_empty_words: int
+    dropped_empty_lines: int
+    clamped_boxes: int
+
+
+@dataclass(frozen=True)
+class BioExample:
+    """One document as parallel word / box / BIO-label lists."""
+
+    words: list[str]
+    bboxes: list[list[int]]
+    labels: list[str]
+    stats: ConversionStats
+
+
+def _is_number(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _positive_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _load(ground_truth: str | Mapping[str, Any]) -> Mapping[str, Any]:
+    if isinstance(ground_truth, str):
+        try:
+            parsed = json.loads(ground_truth)
+        except json.JSONDecodeError as error:
+            raise CordFormatError(f"ground_truth is not valid JSON: {error}") from error
+    else:
+        parsed = ground_truth
+    if not isinstance(parsed, Mapping):
+        raise CordFormatError("ground_truth must be a JSON object")
+    return parsed
+
+
+def _parse_word(raw: Any, where: str) -> CordWord:
+    if not isinstance(raw, Mapping):
+        raise CordFormatError(f"{where} must be an object")
+    text = raw.get("text")
+    if not isinstance(text, str):
+        raise CordFormatError(f"{where}.text must be a string")
+    quad = raw.get("quad")
+    if not isinstance(quad, Mapping):
+        raise CordFormatError(f"{where}.quad must be an object")
+    coords = []
+    for key in QUAD_KEYS:
+        value = quad.get(key)
+        if not _is_number(value):
+            raise CordFormatError(f"{where}.quad.{key} must be a finite number")
+        coords.append(float(value))
+    is_key = raw.get("is_key", 0)
+    if is_key not in (0, 1) or isinstance(is_key, float):
+        raise CordFormatError(f"{where}.is_key must be 0 or 1")
+    return CordWord(text=text, quad=tuple(coords), is_key=bool(is_key))  # type: ignore[arg-type]
+
+
+def parse_ground_truth(ground_truth: str | Mapping[str, Any]) -> CordDocument:
+    """Parse and validate one CORD ``ground_truth`` value (string or dict)."""
+    record = _load(ground_truth)
+
+    meta = record.get("meta")
+    if not isinstance(meta, Mapping):
+        raise CordFormatError("meta must be an object")
+    size = meta.get("image_size")
+    if not isinstance(size, Mapping):
+        raise CordFormatError("meta.image_size must be an object")
+    width, height = size.get("width"), size.get("height")
+    if not _positive_int(width) or not _positive_int(height):
+        raise CordFormatError("meta.image_size.width/height must be positive integers")
+
+    image_id = meta.get("image_id")
+    if image_id is not None and (not isinstance(image_id, int) or isinstance(image_id, bool)):
+        raise CordFormatError("meta.image_id must be an integer when present")
+    split = meta.get("split")
+    if split is not None and not isinstance(split, str):
+        raise CordFormatError("meta.split must be a string when present")
+
+    raw_lines = record.get("valid_line")
+    if not isinstance(raw_lines, list):
+        raise CordFormatError("valid_line must be a list")
+
+    lines: list[CordLine] = []
+    for line_index, raw_line in enumerate(raw_lines):
+        where = f"valid_line[{line_index}]"
+        if not isinstance(raw_line, Mapping):
+            raise CordFormatError(f"{where} must be an object")
+        category = raw_line.get("category")
+        if not isinstance(category, str) or not category.strip():
+            raise CordFormatError(f"{where}.category must be a non-empty string")
+        raw_words = raw_line.get("words")
+        if not isinstance(raw_words, list):
+            raise CordFormatError(f"{where}.words must be a list")
+        words = tuple(
+            _parse_word(raw_word, f"{where}.words[{word_index}]")
+            for word_index, raw_word in enumerate(raw_words)
+        )
+        lines.append(CordLine(category=category.strip(), words=words))
+
+    return CordDocument(
+        image_size=ImageSize(width=width, height=height),
+        lines=tuple(lines),
+        image_id=image_id,
+        split=split,
+    )
+
+
+def quad_to_pixel_bbox(
+    quad: Sequence[float], size: ImageSize
+) -> tuple[tuple[float, float, float, float], bool]:
+    """Axis-aligned hull of a quad, clamped to the image.
+
+    ``quad`` is ``(x1, y1, x2, y2, x3, y3, x4, y4)``. Returns the box and
+    whether any coordinate had to be clamped.
+    """
+    if len(quad) != 8:
+        raise ValueError("quad must have 8 coordinates")
+    xs = quad[0::2]
+    ys = quad[1::2]
+    raw = (min(xs), min(ys), max(xs), max(ys))
+    clamped = (
+        min(max(raw[0], 0.0), size.width),
+        min(max(raw[1], 0.0), size.height),
+        min(max(raw[2], 0.0), size.width),
+        min(max(raw[3], 0.0), size.height),
+    )
+    return clamped, clamped != raw
+
+
+def normalize_bbox(bbox: Sequence[float], size: ImageSize) -> list[int]:
+    """Scale a pixel box to LayoutLMv3's 0-1000 grid (floor, like the FUNSD loader)."""
+    x0, y0, x1, y1 = bbox
+    if not (0 <= x0 <= x1 <= size.width and 0 <= y0 <= y1 <= size.height):
+        raise ValueError(f"bbox {list(bbox)} is not inside a {size.width}x{size.height} image")
+    return [
+        int(BBOX_SCALE * x0 / size.width),
+        int(BBOX_SCALE * y0 / size.height),
+        int(BBOX_SCALE * x1 / size.width),
+        int(BBOX_SCALE * y1 / size.height),
+    ]
+
+
+def category_to_entity(category: str) -> str:
+    """``menu.nm`` -> ``MENU.NM`` (FUNSD-style upper-case entity name)."""
+    return category.strip().upper()
+
+
+def line_bio_labels(category: str, word_count: int) -> list[str]:
+    entity = category_to_entity(category)
+    return [f"{'B' if index == 0 else 'I'}-{entity}" for index in range(word_count)]
+
+
+def union_bbox(
+    boxes: Sequence[tuple[float, float, float, float]]
+) -> tuple[float, float, float, float]:
+    if not boxes:
+        raise ValueError("union_bbox needs at least one box")
+    return (
+        min(box[0] for box in boxes),
+        min(box[1] for box in boxes),
+        max(box[2] for box in boxes),
+        max(box[3] for box in boxes),
+    )
+
+
+def convert_document(document: CordDocument, *, box_level: BoxLevel = "word") -> BioExample:
+    """One BIO span per ``valid_line``; empty-text words are dropped first.
+
+    ``box_level="line"`` gives every word of a line the union of that line's
+    (clamped) word boxes instead of its own box.
+    """
+    if box_level not in BOX_LEVELS:
+        raise ValueError(f"box_level must be one of {BOX_LEVELS}, got {box_level!r}")
+    words: list[str] = []
+    bboxes: list[list[int]] = []
+    labels: list[str] = []
+    dropped_words = dropped_lines = clamped = 0
+
+    for line in document.lines:
+        kept = [word for word in line.words if word.text.strip()]
+        dropped_words += len(line.words) - len(kept)
+        if not kept:
+            dropped_lines += 1
+            continue
+        labels.extend(line_bio_labels(line.category, len(kept)))
+        pixel_boxes = []
+        for word in kept:
+            pixel_box, was_clamped = quad_to_pixel_bbox(word.quad, document.image_size)
+            clamped += was_clamped
+            pixel_boxes.append(pixel_box)
+            words.append(word.text.strip())
+        if box_level == "line":
+            line_box = normalize_bbox(union_bbox(pixel_boxes), document.image_size)
+            bboxes.extend([list(line_box) for _ in kept])
+        else:
+            bboxes.extend(normalize_bbox(box, document.image_size) for box in pixel_boxes)
+
+    stats = ConversionStats(
+        lines=len(document.lines) - dropped_lines,
+        words=len(words),
+        dropped_empty_words=dropped_words,
+        dropped_empty_lines=dropped_lines,
+        clamped_boxes=clamped,
+    )
+    return BioExample(words=words, bboxes=bboxes, labels=labels, stats=stats)
+
+
+def convert_ground_truth(
+    ground_truth: str | Mapping[str, Any], *, box_level: BoxLevel = "word"
+) -> BioExample:
+    return convert_document(parse_ground_truth(ground_truth), box_level=box_level)
+
+
+def collect_categories(ground_truths: Iterable[str | Mapping[str, Any]]) -> list[str]:
+    """Sorted set of ``valid_line`` categories over the given records."""
+    found: set[str] = set()
+    for ground_truth in ground_truths:
+        found.update(line.category for line in parse_ground_truth(ground_truth).lines)
+    return sorted(found)
+
+
+def bio_label_names(categories: Iterable[str]) -> list[str]:
+    """``["O", "B-X", "I-X", ...]`` with entities in sorted order.
+
+    Build it once from every split you will train or evaluate on and store it
+    with the model; label ids are positions in this list.
+    """
+    entities = sorted({category_to_entity(category) for category in categories})
+    if not entities:
+        raise ValueError("no categories given")
+    names = [OUTSIDE_LABEL]
+    for entity in entities:
+        names.extend((f"B-{entity}", f"I-{entity}"))
+    return names
+
+
+def encode_labels(labels: Sequence[str], label_names: Sequence[str]) -> list[int]:
+    """Map BIO strings to ids; an unknown label is an error, never ``O``."""
+    label2id = {name: index for index, name in enumerate(label_names)}
+    if len(label2id) != len(label_names):
+        raise ValueError("label_names contains duplicates")
+    missing = sorted({label for label in labels if label not in label2id})
+    if missing:
+        raise KeyError(f"labels not in label set: {missing}")
+    return [label2id[label] for label in labels]
+
+
+def to_funsd_record(
+    ground_truth: str | Mapping[str, Any],
+    label_names: Sequence[str],
+    *,
+    record_id: str | None = None,
+    box_level: BoxLevel = "word",
+) -> dict[str, Any]:
+    """FUNSD-shaped dict: ``id``, ``words``, ``bboxes``, ``ner_tags`` (ids)."""
+    document = parse_ground_truth(ground_truth)
+    example = convert_document(document, box_level=box_level)
+    if record_id is None:
+        record_id = f"cord-{document.split or 'unknown'}-{document.image_id}"
+    return {
+        "id": record_id,
+        "words": example.words,
+        "bboxes": example.bboxes,
+        "ner_tags": encode_labels(example.labels, label_names),
+    }

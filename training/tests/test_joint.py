@@ -1,0 +1,204 @@
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from kie.cord_bio import CordFormatError, bio_label_names, collect_categories
+from kie.joint import merge_label_names, remap_tag_ids, validate_layout_record
+
+FIXTURE = Path(__file__).parent / "fixtures" / "cord_v2_test_rows.json"
+ROWS = json.loads(FIXTURE.read_text(encoding="utf-8"))["rows"]
+
+# ClassLabel names of nielsr/funsd ner_tags, read from the Hub on 2026-12-14.
+FUNSD_NAMES = ["O", "B-HEADER", "I-HEADER", "B-QUESTION", "I-QUESTION", "B-ANSWER", "I-ANSWER"]
+
+
+def cord_names() -> list[str]:
+    return bio_label_names(collect_categories(row["ground_truth"] for row in ROWS))
+
+
+def test_merge_keeps_funsd_ids_and_appends_cord_labels():
+    merged = merge_label_names(FUNSD_NAMES, cord_names())
+    assert merged[: len(FUNSD_NAMES)] == FUNSD_NAMES
+    assert merged[len(FUNSD_NAMES):] == cord_names()[1:]
+    assert len(set(merged)) == len(merged)
+
+
+def test_merge_rejects_non_bio_lists():
+    with pytest.raises(ValueError, match="must start with 'O'"):
+        merge_label_names(["B-X", "O"])
+    with pytest.raises(ValueError, match="not a B-/I- label"):
+        merge_label_names(["O", "HEADER"])
+
+
+def test_remap_tag_ids_between_label_spaces():
+    merged = merge_label_names(FUNSD_NAMES, cord_names())
+    assert remap_tag_ids([0, 3, 6], FUNSD_NAMES, merged) == [0, 3, 6]
+    cord = cord_names()
+    begin_menu = cord.index("B-MENU.NM")
+    assert remap_tag_ids([begin_menu], cord, merged) == [merged.index("B-MENU.NM")]
+    with pytest.raises(IndexError):
+        remap_tag_ids([7], FUNSD_NAMES, merged)
+    with pytest.raises(KeyError):
+        remap_tag_ids([1], FUNSD_NAMES, cord)
+
+
+@pytest.mark.parametrize(
+    "record, message",
+    [
+        ({"words": ["a"], "bboxes": [], "ner_tags": [0]}, "lengths differ"),
+        ({"words": ["a"], "bboxes": [[0, 0, 1001, 5]], "ner_tags": [0]}, "not a 0-1000 box"),
+        ({"words": ["a"], "bboxes": [[5, 0, 4, 5]], "ner_tags": [0]}, "not a 0-1000 box"),
+        ({"words": ["a"], "bboxes": [[0, 0, 4]], "ner_tags": [0]}, "has 3 values"),
+        ({"words": ["a"], "bboxes": [[0, 0, 4, 5]], "ner_tags": [7]}, "outside 7 labels"),
+    ],
+)
+def test_validate_layout_record(record, message):
+    with pytest.raises(ValueError, match=message):
+        validate_layout_record(record, num_labels=7)
+
+
+# --- datasets / transformers integration (skipped when not installed) ---
+
+
+def _image(width: int, height: int):
+    from PIL import Image
+
+    return Image.new("RGB", (width, height), "white")
+
+
+def _cord_split():
+    datasets = pytest.importorskip("datasets")
+    features = datasets.Features({"image": datasets.Image(), "ground_truth": datasets.Value("string")})
+    return datasets.Dataset.from_dict(
+        {
+            "image": [_image(row["image_width"], row["image_height"]) for row in ROWS],
+            "ground_truth": [json.dumps(row["ground_truth"]) for row in ROWS],
+        },
+        features=features,
+    )
+
+
+def _funsd_like_split():
+    """Same features as nielsr/funsd; values are synthetic."""
+    datasets = pytest.importorskip("datasets")
+    features = datasets.Features(
+        {
+            "id": datasets.Value("string"),
+            "words": datasets.Sequence(datasets.Value("string")),
+            "bboxes": datasets.Sequence(datasets.Sequence(datasets.Value("int64"))),
+            "ner_tags": datasets.Sequence(datasets.ClassLabel(names=FUNSD_NAMES)),
+            "image": datasets.Image(),
+        }
+    )
+    return datasets.Dataset.from_dict(
+        {
+            "id": ["0"],
+            "words": [["DATE:", "Dec", "10"]],
+            "bboxes": [[[135, 406, 194, 423], [555, 84, 582, 98], [588, 85, 608, 99]]],
+            "ner_tags": [[3, 5, 6]],
+            "image": [_image(754, 1000)],
+        },
+        features=features,
+    )
+
+
+def test_cord_and_funsd_splits_share_one_schema_and_concatenate():
+    datasets = pytest.importorskip("datasets")
+    from kie.joint import convert_cord_split, funsd_compatible_features, remap_funsd_split
+
+    merged = merge_label_names(FUNSD_NAMES, cord_names())
+    cord = convert_cord_split(_cord_split(), merged)
+    funsd = remap_funsd_split(_funsd_like_split(), merged)
+
+    expected = funsd_compatible_features(merged)
+    assert cord.features == expected
+    assert funsd.features == expected
+    joint = datasets.concatenate_datasets([funsd, cord])
+    assert joint.num_rows == 1 + len(ROWS)
+    assert joint["id"] == ["funsd-0", "cord-test-0", "cord-test-1"]
+
+    names = joint.features["ner_tags"].feature.names
+    assert [names[tag] for tag in joint[0]["ner_tags"]] == ["B-QUESTION", "B-ANSWER", "I-ANSWER"]
+    cord_row_1 = joint[2]
+    assert cord_row_1["words"][:3] == ["J.STB", "PROMO", "17500"]
+    assert [names[tag] for tag in cord_row_1["ner_tags"]][:3] == ["B-MENU.NM", "I-MENU.NM", "B-MENU.PRICE"]
+    assert cord_row_1["bboxes"][0] == [136, 525, 291, 555]
+
+
+def test_convert_cord_split_line_level_boxes():
+    pytest.importorskip("datasets")
+    from kie.joint import convert_cord_split
+
+    merged = merge_label_names(FUNSD_NAMES, cord_names())
+    cord = convert_cord_split(_cord_split(), merged, box_level="line")
+    assert cord[1]["bboxes"][:2] == [[136, 525, 469, 555], [136, 525, 469, 555]]
+
+
+def test_convert_cord_split_rejects_image_that_disagrees_with_meta():
+    datasets = pytest.importorskip("datasets")
+    from kie.joint import convert_cord_split
+
+    row = ROWS[1]
+    split = datasets.Dataset.from_dict(
+        {"image": [_image(480, 640)], "ground_truth": [json.dumps(row["ground_truth"])]},
+        features=datasets.Features({"image": datasets.Image(), "ground_truth": datasets.Value("string")}),
+    )
+    with pytest.raises(CordFormatError, match="meta.image_size says"):
+        convert_cord_split(split, merge_label_names(FUNSD_NAMES, cord_names()))
+
+
+def _toy_layoutlmv3_processor():
+    """LayoutLMv3 processor with a byte-level, character-per-token vocabulary.
+
+    The real microsoft/layoutlmv3-base tokenizer is not downloaded in tests;
+    this checks word -> token alignment of labels and boxes, not vocabulary.
+    """
+    pytest.importorskip("transformers")
+    from tokenizers import pre_tokenizers
+    from transformers import LayoutLMv3ImageProcessor, LayoutLMv3Processor, LayoutLMv3TokenizerFast
+
+    specials = ["<s>", "<pad>", "</s>", "<unk>", "<mask>"]
+    vocab = {token: index for index, token in enumerate(specials + sorted(pre_tokenizers.ByteLevel.alphabet()))}
+    tokenizer = LayoutLMv3TokenizerFast(vocab=vocab, merges=[])
+    return LayoutLMv3Processor(image_processor=LayoutLMv3ImageProcessor(apply_ocr=False), tokenizer=tokenizer)
+
+
+@pytest.mark.parametrize("box_level", ["word", "line"])
+def test_joint_rows_go_through_one_layoutlmv3_processor(box_level):
+    datasets = pytest.importorskip("datasets")
+    from kie.joint import convert_cord_split, remap_funsd_split
+
+    processor = _toy_layoutlmv3_processor()
+    merged = merge_label_names(FUNSD_NAMES, cord_names())
+    joint = datasets.concatenate_datasets(
+        [
+            remap_funsd_split(_funsd_like_split(), merged),
+            convert_cord_split(_cord_split(), merged, box_level=box_level),
+        ]
+    )
+    batch = joint[:]
+    encoding = processor(
+        batch["image"],
+        batch["words"],
+        boxes=batch["bboxes"],
+        word_labels=batch["ner_tags"],
+        truncation=True,
+        padding="max_length",
+        max_length=512,
+    )
+    for index in range(joint.num_rows):
+        word_ids = encoding.word_ids(index)
+        labels = encoding["labels"][index]
+        boxes = encoding["bbox"][index]
+        first_subword_labels = [
+            label for position, (label, word_id) in enumerate(zip(labels, word_ids))
+            if word_id is not None and (position == 0 or word_ids[position - 1] != word_id)
+        ]
+        assert first_subword_labels == batch["ner_tags"][index]
+        assert all(label == -100 for label, word_id in zip(labels, word_ids) if word_id is None)
+        for box, word_id in zip(boxes, word_ids):
+            if word_id is not None:
+                assert box == batch["bboxes"][index][word_id]
+    assert len(encoding["pixel_values"]) == joint.num_rows
