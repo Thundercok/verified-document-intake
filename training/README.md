@@ -8,6 +8,8 @@ workbench and is not used by the web app.
   BIO tags in the `nielsr/funsd` row shape. Standard library only.
 - `kie/joint.py` merges the FUNSD and CORD label lists and casts both
   datasets to one `datasets.Features` schema so they can be concatenated.
+- `kie/encode.py` encodes rows for LayoutLMv3 in overlapping windows, so
+  documents longer than `max_length` tokens are split instead of cut off.
 
 ## Conversion rules
 
@@ -46,8 +48,30 @@ train = concatenate_datasets([
     remap_funsd_split(funsd["train"], labels),
     convert_cord_split(cord["train"], labels),  # box_level="line" for line boxes
 ])
-# processor(batch["image"], batch["words"], boxes=batch["bboxes"], word_labels=batch["ner_tags"], ...)
+
+from transformers import LayoutLMv3Processor
+from kie.encode import make_window_mapper
+
+processor = LayoutLMv3Processor.from_pretrained("microsoft/layoutlmv3-base", apply_ocr=False)
+windows = train.map(make_window_mapper(processor, max_length=512, stride=128),
+                    batched=True, remove_columns=train.column_names)
 ```
+
+### Long documents
+
+`processor(..., truncation=True)` alone keeps the first 512 tokens and drops
+the rest. With the `microsoft/layoutlmv3-base` tokenizer no CORD v2 document
+goes over 512 tokens, but 5 FUNSD documents do: train id 3 (625 tokens) and
+test ids 44, 45, 47 and 49 (519 to 954 tokens), checked on 2026-12-14.
+
+`make_window_mapper` (and `encode_documents` underneath) splits each document
+into windows of `max_length` tokens that overlap by `stride` tokens. Each word
+is labelled exactly once, on its first sub-token in the first window that
+contains it; every other position is `-100`. Each output row keeps the source
+`id` and a `word_index` column (`-1` where nothing is labelled), so predictions
+can be mapped back to words and scored once per word. With the defaults, the
+FUNSD test split becomes 55 windows from 50 documents and CORD stays one window
+per document.
 
 ### Comparing with published CORD scores
 
