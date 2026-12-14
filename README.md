@@ -126,6 +126,7 @@ curl -X POST http://localhost:3000/api/verify \
 ├── docs/                    # Research plan and developer/privacy guide
 ├── research_notes/          # Supporting research notes
 ├── reports/                 # Research reports
+├── training/                # Python KIE data prep: CORD/FUNSD → LayoutLMv3 (see training/README.md)
 ├── src/
 │   ├── components/          # Verification, corpus, audit, and coverage UI
 │   ├── data/                # Audit and coverage data used by the UI
