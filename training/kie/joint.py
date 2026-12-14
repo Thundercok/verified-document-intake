@@ -112,6 +112,21 @@ def funsd_compatible_features(label_names: Sequence[str]) -> "Features":
     )
 
 
+def _with_decoded_images(split: "Dataset") -> "Dataset":
+    """Cast ``image`` to a decoding ``Image()`` when it is not one already.
+
+    The Hub loader types the column from ``dataset_infos.json``; a parquet file
+    read on its own gives ``{"bytes", "path"}`` structs, and ``Image(decode=False)``
+    gives the same dicts. Both cast losslessly.
+    """
+    from datasets import Image
+
+    feature = split.features.get("image")
+    if feature is None or (isinstance(feature, Image) and feature.decode):
+        return split
+    return split.cast_column("image", Image())
+
+
 def _cord_row_to_funsd(
     example: dict[str, Any],
     label_names: Sequence[str],
@@ -122,6 +137,11 @@ def _cord_row_to_funsd(
     document = parse_ground_truth(example["ground_truth"])
     image = example.get("image")
     if check_image_size and image is not None:
+        if not hasattr(image, "size"):
+            raise CordFormatError(
+                f"image {document.split}/{document.image_id} is {type(image).__name__}, "
+                "not a decoded PIL image; cast the column to datasets.Image()"
+            )
         expected = (document.image_size.width, document.image_size.height)
         if tuple(image.size) != expected:
             raise CordFormatError(
@@ -151,9 +171,10 @@ def convert_cord_split(
 
     ``box_level="line"`` gives each word its CORD line's box; FUNSD rows keep
     their own (word-level) boxes either way. ``key_mode`` must match the one
-    ``label_names`` was built with.
+    ``label_names`` was built with. An ``image`` column that is not a decoding
+    ``Image()`` (e.g. parquet read without Hub metadata) is cast to one first.
     """
-    converted = split.map(
+    converted = _with_decoded_images(split).map(
         _cord_row_to_funsd,
         fn_kwargs={
             "label_names": list(label_names),

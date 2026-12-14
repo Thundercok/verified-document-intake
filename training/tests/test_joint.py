@@ -151,6 +151,70 @@ def test_convert_cord_split_rejects_image_that_disagrees_with_meta():
         convert_cord_split(split, merge_label_names(FUNSD_NAMES, cord_names()))
 
 
+def _png_bytes(width: int, height: int) -> bytes:
+    import io
+
+    buffer = io.BytesIO()
+    _image(width, height).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _undecoded_cord_split(image_feature: str):
+    """CORD rows whose image column is not a decoding ``Image()``.
+
+    ``struct``: the layout a parquet file has when read without Hub metadata
+    (``{"bytes", "path"}`` dicts). ``no_decode``: ``Image(decode=False)``.
+    """
+    datasets = pytest.importorskip("datasets")
+    struct = {"bytes": datasets.Value("binary"), "path": datasets.Value("string")}
+    image = datasets.Image(decode=False) if image_feature == "no_decode" else struct
+    return datasets.Dataset.from_dict(
+        {
+            "image": [
+                {"bytes": _png_bytes(row["image_width"], row["image_height"]), "path": None} for row in ROWS
+            ],
+            "ground_truth": [json.dumps(row["ground_truth"]) for row in ROWS],
+        },
+        features=datasets.Features({"image": image, "ground_truth": datasets.Value("string")}),
+    )
+
+
+@pytest.mark.parametrize("image_feature", ["struct", "no_decode"])
+def test_convert_cord_split_decodes_raw_image_column(image_feature):
+    pytest.importorskip("datasets")
+    from kie.joint import convert_cord_split, funsd_compatible_features
+
+    merged = merge_label_names(FUNSD_NAMES, cord_names())
+    cord = convert_cord_split(_undecoded_cord_split(image_feature), merged)
+    assert cord.features == funsd_compatible_features(merged)
+    assert cord["id"] == ["cord-test-0", "cord-test-1"]
+    assert [image.size for image in cord["image"]] == [
+        (row["image_width"], row["image_height"]) for row in ROWS
+    ]
+
+
+def test_convert_cord_split_size_check_works_on_raw_image_column():
+    datasets = pytest.importorskip("datasets")
+    from kie.joint import convert_cord_split
+
+    row = ROWS[1]
+    struct = {"bytes": datasets.Value("binary"), "path": datasets.Value("string")}
+    split = datasets.Dataset.from_dict(
+        {"image": [{"bytes": _png_bytes(480, 640), "path": None}], "ground_truth": [json.dumps(row["ground_truth"])]},
+        features=datasets.Features({"image": struct, "ground_truth": datasets.Value("string")}),
+    )
+    with pytest.raises(CordFormatError, match="meta.image_size says"):
+        convert_cord_split(split, merge_label_names(FUNSD_NAMES, cord_names()))
+
+
+def test_row_converter_names_undecoded_image_instead_of_attribute_error():
+    from kie.joint import _cord_row_to_funsd
+
+    example = {"image": {"bytes": b"", "path": None}, "ground_truth": json.dumps(ROWS[0]["ground_truth"])}
+    with pytest.raises(CordFormatError, match="not a decoded PIL image"):
+        _cord_row_to_funsd(example, cord_names(), True, "word", "o")
+
+
 def _toy_layoutlmv3_processor():
     """LayoutLMv3 processor with a byte-level, character-per-token vocabulary.
 
