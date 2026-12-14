@@ -51,6 +51,8 @@ def test_remap_tag_ids_between_label_spaces():
         ({"words": ["a"], "bboxes": [[0, 0, 1001, 5]], "ner_tags": [0]}, "not a 0-1000 box"),
         ({"words": ["a"], "bboxes": [[5, 0, 4, 5]], "ner_tags": [0]}, "not a 0-1000 box"),
         ({"words": ["a"], "bboxes": [[0, 0, 4]], "ner_tags": [0]}, "has 3 values"),
+        ({"words": ["a"], "bboxes": [[1000, 100, 1000, 200]], "ner_tags": [0]}, "zero width or height"),
+        ({"words": ["a"], "bboxes": [[100, 200, 300, 200]], "ner_tags": [0]}, "zero width or height"),
         ({"words": ["a"], "bboxes": [[0, 0, 4, 5]], "ner_tags": [7]}, "outside 7 labels"),
     ],
 )
