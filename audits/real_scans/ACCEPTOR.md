@@ -40,6 +40,14 @@ and 14: 3 each). The threshold is unstable: batch 4 accepts 118 of 500 (v13: 405
 passes it adds 1 to 3 points of coverage over v13. **Verdict: the guarantee does not hold on these
 batches. Not ready for pre-registration.** Reproduce: `acceptor.py features 3..14`, then `lobo`.
 
+### Phase A, second try (2026-12-15): boosted trees + disagreement features
+
+`lobo --model gbm` (own numpy boosting, depth 2, 120 rounds) and 11 new features (how many of 4
+readers give the same number, leading number or date; leading-number length; page count; red in
+header). Boosted: certified on 3 of 12 batches, no accept at all on 3, 7 wrong on batch 14.
+Logistic with the new features: certified on 2 of 12. **Worse than the first try.** The binding
+limit is the calibration step plus too few errors to learn from (about 30 wrong reads in 4,900).
+
 ## Phase B: pre-registration (not started)
 
 Model weights and threshold frozen in a commit before a fresh batch is downloaded.

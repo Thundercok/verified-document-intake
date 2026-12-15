@@ -88,10 +88,26 @@ def features(x: dict) -> dict | None:
         "veto_r": src == "v11" and bool(v.get("rveto")),
         "v13_accept": bool(v["num"]),
     }
+    # reader disagreement: how many readers give the same number / the same date / the same leading number
+    lead = lambda n: (n or "").split("/")[0].lstrip("0")  # noqa: E731
+    readers = [x[k] for k in ("V_raw2", "V_drop2", "T_raw2", "T_drop2")]
+    f |= {
+        "n_num_same": sum(1 for r in readers if r["num"] == num),
+        "n_lead_same": sum(1 for r in readers if lead(r["num"]) == lead(num)),
+        "n_lead_other": sum(1 for r in readers if r["num"] and lead(r["num"]) != lead(num)),
+        "n_date_same": sum(1 for r in readers if d and r["date"] == d),
+        "qwen_date_same": bool(d) and x["v3"].get("date") == d,
+        "lead_len": len(lead(num)),
+        "lead_ge4": len(lead(num)) >= 4,
+        "year_in_num": "/20" in num,
+        "pages_log": math.log1p(x["r"].get("pages") or 0),
+        "head_red": float(x["r"].get("head_red") or 0) * 100,
+        "gemma_lead_same": bool(x["v10"]["gemma_read"]) and lead(num) in (v.get("gemma") or ""),
+    }
     f |= {f"where_{w}": where == w for w in WHERE[1:]}
     k = kind_of(num)
     f |= {f"kind_{t}": k == t for t in KINDS[1:] + ("other",)}
-    return {k: int(b) for k, b in f.items()}
+    return {k: (b if isinstance(b, float) else int(b)) for k, b in f.items()}
 
 
 def label(x: dict, listing: list, adj: dict) -> bool:
@@ -144,6 +160,68 @@ def fit(X: np.ndarray, y: np.ndarray, l2: float = 1.0) -> np.ndarray:
     return minimize(loss, np.zeros(X.shape[1]), jac=True, method="L-BFGS-B").x
 
 
+def fit_gbm(X: np.ndarray, y: np.ndarray, rounds: int = 120, lr: float = 0.1, leaf_min: int = 20, l2: float = 5.0):
+    """Gradient boosting, logistic loss, depth-2 trees, Newton leaves. Returns predict(X) -> logit."""
+    base = math.log((y.mean() + 1e-6) / (1 - y.mean() + 1e-6))
+    cand = [np.unique(np.quantile(X[:, j], [0.2, 0.4, 0.5, 0.6, 0.8, 0.99]) if len(np.unique(X[:, j])) > 2 else [0.5]) for j in range(X.shape[1])]
+
+    def leaf(g, h, m):
+        return -g[m].sum() / (h[m].sum() + l2)
+
+    def best_split(g, h, m):
+        G, H = g[m].sum(), h[m].sum()
+        best = (0.0, None)
+        for j in range(X.shape[1]):
+            xj = X[m, j]
+            for t in cand[j]:
+                l = xj <= t
+                nl, nr = l.sum(), (~l).sum()
+                if nl < leaf_min or nr < leaf_min:
+                    continue
+                Gl, Hl = g[m][l].sum(), h[m][l].sum()
+                gain = Gl**2 / (Hl + l2) + (G - Gl) ** 2 / (H - Hl + l2) - G**2 / (H + l2)
+                if gain > best[0]:
+                    best = (gain, (j, t))
+        return best[1]
+
+    F = np.full(len(y), base)
+    trees = []
+    for _ in range(rounds):
+        p = 1 / (1 + np.exp(-F))
+        g, h = p - y, np.maximum(p * (1 - p), 1e-6)
+        allm = np.ones(len(y), bool)
+        root = best_split(g, h, allm)
+        if root is None:
+            break
+        j, t = root
+        node = {"j": j, "t": t}
+        for side, m in (("l", X[:, j] <= t), ("r", X[:, j] > t)):
+            sp = best_split(g, h, m)
+            if sp is None:
+                node[side] = leaf(g, h, m)
+            else:
+                j2, t2 = sp
+                a, b = m & (X[:, j2] <= t2), m & (X[:, j2] > t2)
+                node[side] = {"j": j2, "t": t2, "l": leaf(g, h, a), "r": leaf(g, h, b)}
+        trees.append(node)
+
+        F += lr * _tree_eval(node, X)
+    return lambda Z: base + lr * sum(_tree_eval(n, Z) for n in trees)
+
+
+def _tree_eval(n: dict, X: np.ndarray) -> np.ndarray:
+    def go(node, Z):
+        if not isinstance(node, dict):
+            return np.full(len(Z), node)
+        l = Z[:, node["j"]] <= node["t"]
+        out = np.empty(len(Z))
+        out[l] = go(node["l"], Z[l]) if l.any() else 0
+        out[~l] = go(node["r"], Z[~l]) if (~l).any() else 0
+        return out
+
+    return go(n, X)
+
+
 def matrix(items: list[dict], names: list[str]) -> tuple[np.ndarray, np.ndarray]:
     X = np.array([[it["f"][n] for n in names] for it in items], dtype=float)
     y = np.array([1.0 if it["ok"] else 0.0 for it in items])
@@ -190,7 +268,7 @@ def score_set(scores: np.ndarray, ok: np.ndarray, t: float, n_docs: int) -> dict
     }
 
 
-def lobo(items: list[dict], l2: float = 1.0, n_cal: int = 3) -> list[dict]:
+def lobo(items: list[dict], l2: float = 1.0, n_cal: int = 3, model: str = "logit") -> list[dict]:
     """Leave one batch out: train on the others minus the n_cal latest, calibrate on those, test on it."""
     names = list(next(it["f"] for it in items if it["f"]))
     batches = sorted({it["batch"] for it in items})
@@ -199,9 +277,15 @@ def lobo(items: list[dict], l2: float = 1.0, n_cal: int = 3) -> list[dict]:
         rest = [x for x in batches if x != b]
         cal_b, train_b = rest[-n_cal:], rest[:-n_cal]
         pick = lambda bs: [it for it in items if it["batch"] in bs and it["f"]]  # noqa: E731
-        w = fit(*matrix(pick(train_b), names), l2=l2)
+        Xr, yr = matrix(pick(train_b), names)
+        if model == "gbm":
+            w = np.zeros(len(names))
+            score = fit_gbm(Xr, yr)
+        else:
+            w = fit(Xr, yr, l2=l2)
+            score = lambda Z, w=w: Z @ w  # noqa: E731
         Xc, yc = matrix(pick(cal_b), names)
-        t = ltt(Xc @ w, yc)
+        t = ltt(score(Xc), yc)
         Xt, yt = matrix(pick([b]), names)
         n_docs = sum(1 for it in items if it["batch"] == b)
         v13 = Xt[:, names.index("v13_accept")] == 1
@@ -211,7 +295,7 @@ def lobo(items: list[dict], l2: float = 1.0, n_cal: int = 3) -> list[dict]:
                 "train": train_b,
                 "cal": cal_b,
                 "threshold": t,
-                "learned": score_set(Xt @ w, yt, t, n_docs),
+                "learned": score_set(score(Xt), yt, t, n_docs),
                 "v13": score_set(v13.astype(float), yt, 1.0, n_docs),
                 "weights": dict(zip(names, np.round(w, 2).tolist(), strict=True)),
             }
@@ -226,6 +310,7 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("batches", nargs="+", type=int)
     lb = sub.add_parser("lobo")
     lb.add_argument("--l2", type=float, default=1.0)
+    lb.add_argument("--model", choices=("logit", "gbm"), default="logit")
     lb.add_argument("--cal", type=int, default=3)
     args = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -236,11 +321,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(items)} documents, {sum(1 for i in items if i['f'])} with a candidate -> {path}")
         return 0
     items = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-    res = lobo(items, l2=args.l2, n_cal=args.cal)
+    res = lobo(items, l2=args.l2, n_cal=args.cal, model=args.model)
     fmt = lambda s: f"{s['accepted']}/{s['n']} ({s['coverage']:.1%}), {s['wrong']} wrong, p={s['p']:.3f}{' C' if s['certified'] else ''}"  # noqa: E731
     for r in res:
         print(f"batch {r['batch']:>2}  learned {fmt(r['learned'])}  |  v13 {fmt(r['v13'])}")
-    (OUT / "lobo.json").write_text(json.dumps(res, indent=1, default=str) + "\n", encoding="utf-8")
+    (OUT / f"lobo_{args.model}.json").write_text(json.dumps(res, indent=1, default=str) + "\n", encoding="utf-8")
     return 0
 
 
