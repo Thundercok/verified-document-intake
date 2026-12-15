@@ -1,6 +1,6 @@
 # Learned acceptor with a calibrated 1% risk threshold (design, 2026-12-11)
 
-Status: **design and in-sample analysis only. Nothing here is pre-registered; no new batch is read.**
+Status: **DROPPED 2026-12-15. v13 stays the method. Kept as a negative result; not pre-registered, no new batch read.**
 
 ## Why
 
@@ -32,6 +32,21 @@ One score per document replaces the veto chain; one threshold replaces the per-b
 `acceptor.py lobo`: for each batch, train on the others minus the 3 latest, calibrate on those 3,
 test on the batch. Compared with v13 on the same batch, **but v13 was developed on batches 1 to 12**,
 so v13's numbers on 3 to 12 are in-sample too.
+
+### Phase A result (2026-12-15, batches 3 to 14, l2 = 1, 3 calibration batches)
+
+Certified on 5 of 12 batches (5, 6, 8, 10, 13); 18 wrong accepts in total (batch 12: 6; batches 9
+and 14: 3 each). The threshold is unstable: batch 4 accepts 118 of 500 (v13: 405). On the batches it
+passes it adds 1 to 3 points of coverage over v13. **Verdict: the guarantee does not hold on these
+batches. Not ready for pre-registration.** Reproduce: `acceptor.py features 3..14`, then `lobo`.
+
+### Phase A, second try (2026-12-15): boosted trees + disagreement features
+
+`lobo --model gbm` (own numpy boosting, depth 2, 120 rounds) and 11 new features (how many of 4
+readers give the same number, leading number or date; leading-number length; page count; red in
+header). Boosted: certified on 3 of 12 batches, no accept at all on 3, 7 wrong on batch 14.
+Logistic with the new features: certified on 2 of 12. **Worse than the first try.** The binding
+limit is the calibration step plus too few errors to learn from (about 30 wrong reads in 4,900).
 
 ## Phase B: pre-registration (not started)
 
