@@ -48,9 +48,10 @@ header). Boosted: certified on 3 of 12 batches, no accept at all on 3, 7 wrong o
 Logistic with the new features: certified on 2 of 12. **Worse than the first try.** The binding
 limit is the calibration step plus too few errors to learn from (about 30 wrong reads in 4,900).
 
-## Phase B: pre-registration (not started)
+## Phase B: pre-registration (not pursued)
 
-Model weights and threshold frozen in a commit before a fresh batch is downloaded.
+Not started and not planned: Phase A did not meet the bar, so no weights or threshold are frozen
+and no fresh batch is read for this method. v13 stays the final method.
 
 ## Known limits
 
