@@ -1,6 +1,6 @@
 # Learned acceptor with a calibrated 1% risk threshold (design, 2026-12-11)
 
-Status: **design and in-sample analysis only. Nothing here is pre-registered; no new batch is read.**
+Status: **DROPPED 2026-12-15. v13 stays the method. Kept as a negative result; not pre-registered, no new batch read.**
 
 ## Why
 
