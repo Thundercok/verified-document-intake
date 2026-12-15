@@ -30,6 +30,11 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from rescore import ALPHA, DELTA, MIN_CERT, binom_cdf, cp_upper  # noqa: E402
 
+# v13's frozen code (third_reader, run_scans) lives in the rescore sandboxes, not in the tree.
+_box = next(iter(sorted((HERE / "work" / "rescore").glob("b*_v13"))), None)
+if _box:
+    sys.path[:0] = [str(_box / "src"), str(_box / "audits" / "real_scans")]
+
 OUT = HERE / "work" / "acceptor"
 KINDS = ("QĐ", "NĐ", "TT", "NQ", "VBHN", "TTg", "CT")
 WHERE = ("page1", "auth", "passed", "fuzzy")
