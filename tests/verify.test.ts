@@ -350,3 +350,25 @@ test('field labels copied with the value are dropped: name, sex, places, CCCD, M
   assert.equal(runMstAmountForm({ mst: '', amountDigits: '10:30 1.000', amountWords: 'một nghìn' }).checks[1].verdict, Verdict.MISMATCH);
   assert.equal(verdicts(runCccdForm({ ...empty, nameA: 'Ông: Nguyễn Văn Hòa', nameB: 'Nguyễn Văn Hòa' }).checks).V_NAME_COMPARE, Verdict.MISMATCH);
 });
+
+test('real-scan batch numbers shown in the workbench match the per-document records', async () => {
+  // The audit tab and /api/overview show REAL_SCAN_BATCH_AUDITS, typed in by hand;
+  // audits/real_scans/records/b<batch>_v<version>.csv is the per-document record behind them.
+  const { readFileSync } = await import('node:fs');
+  const { REAL_SCAN_BATCH_AUDITS } = await import('../src/data/auditData');
+  for (const row of REAL_SCAN_BATCH_AUDITS) {
+    const version = /^v(\d+)/.exec(row.version)?.[1];
+    assert.ok(version, `${row.version}: no version number`);
+    const csv = readFileSync(`audits/real_scans/records/b${row.batch}_v${version}.csv`, 'utf-8').trim().split('\n');
+    const header = csv[0].split(',');
+    const at = (name: string) => header.indexOf(name);
+    const records = csv.slice(1).map((line) => line.split(','));
+    const accepted = records.filter((r) => r[at('accepted')] === 'True');
+    const wrong = accepted.filter((r) => r[at('ok_page')] === 'False');
+    const label = `batch ${row.batch} ${row.version}`;
+    assert.equal(row.docs, records.length, `${label} docs`);
+    assert.equal(row.accepted, accepted.length, `${label} accepted`);
+    assert.equal(row.wrong, wrong.length, `${label} wrong`);
+    assert.equal(row.coveragePct, Number(((100 * accepted.length) / records.length).toFixed(1)), `${label} coverage`);
+  }
+});
