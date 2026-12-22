@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   ShieldCheck,
   Database,
@@ -8,9 +8,18 @@ import {
   X,
 } from 'lucide-react';
 import { VerificationWorkbench } from './components/VerificationWorkbench';
-import { DatasetExplorer } from './components/DatasetExplorer';
-import { AuditBenchmarks } from './components/AuditBenchmarks';
-import { CoverageMatrix } from './components/CoverageMatrix';
+
+// The other sections load on first visit, so the verifier (default view) does
+// not wait for the chart library that only the audit section uses.
+const DatasetExplorer = lazy(() =>
+  import('./components/DatasetExplorer').then((m) => ({ default: m.DatasetExplorer })),
+);
+const AuditBenchmarks = lazy(() =>
+  import('./components/AuditBenchmarks').then((m) => ({ default: m.AuditBenchmarks })),
+);
+const CoverageMatrix = lazy(() =>
+  import('./components/CoverageMatrix').then((m) => ({ default: m.CoverageMatrix })),
+);
 
 type SectionId = 'verifier' | 'dataset' | 'audits' | 'coverage';
 
@@ -71,12 +80,16 @@ export default function App() {
   const [section, setSection] = useState<SectionId>('verifier');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/overview')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: OverviewPayload | null) => setOverview(json))
-      .catch(() => {});
+      .then((res) => {
+        if (!res.ok) throw new Error(`server answered HTTP ${res.status}`);
+        return res.json() as Promise<OverviewPayload>;
+      })
+      .then((json) => setOverview(json))
+      .catch((err) => setOverviewError(err instanceof Error ? err.message : String(err)));
   }, []);
 
   const currentNav = NAV_ITEMS.find((item) => item.id === section) ?? NAV_ITEMS[0];
@@ -215,9 +228,11 @@ export default function App() {
           </div>
 
           {section === 'verifier' && <VerificationWorkbench />}
-          {section === 'dataset' && <DatasetExplorer overview={overview?.dataset ?? null} />}
-          {section === 'audits' && <AuditBenchmarks />}
-          {section === 'coverage' && <CoverageMatrix />}
+          <Suspense fallback={<div className="text-sm text-slate-500">Loading section…</div>}>
+            {section === 'dataset' && <DatasetExplorer overview={overview?.dataset ?? null} overviewError={overviewError} />}
+            {section === 'audits' && <AuditBenchmarks />}
+            {section === 'coverage' && <CoverageMatrix />}
+          </Suspense>
         </main>
       </div>
     </div>

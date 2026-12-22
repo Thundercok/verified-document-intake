@@ -49,7 +49,13 @@ interface DatasetOverview {
   docTypes: string[];
 }
 
-export function DatasetExplorer({ overview }: { overview: DatasetOverview | null }) {
+export function DatasetExplorer({
+  overview,
+  overviewError = null,
+}: {
+  overview: DatasetOverview | null;
+  overviewError?: string | null;
+}) {
   const [query, setQuery] = useState('');
   const [batch, setBatch] = useState('all');
   const [docType, setDocType] = useState('all');
@@ -78,8 +84,13 @@ export function DatasetExplorer({ overview }: { overview: DatasetOverview | null
     if (docType !== 'all') params.set('docType', docType);
 
     fetch(`/api/dataset?${params.toString()}`, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      .then(async (res) => {
+        if (!res.ok) {
+          // The API answers errors as {"error": "..."}; show that instead of a bare status.
+          const body = await res.json().catch(() => null);
+          const detail = body && typeof body.error === 'string' ? body.error : null;
+          throw new Error(detail ? `${detail} (HTTP ${res.status})` : `Server answered HTTP ${res.status}`);
+        }
         return res.json();
       })
       .then((json: DatasetResponse) => {
@@ -106,6 +117,12 @@ export function DatasetExplorer({ overview }: { overview: DatasetOverview | null
 
   return (
     <div className="space-y-6">
+      {!overview && overviewError && (
+        <div role="alert" className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-900">
+          Corpus summary did not load ({overviewError}), so the batch and document-type filters are empty.
+          Search, source and gate filters still work.
+        </div>
+      )}
       {overview && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white border border-slate-200 rounded-lg p-4">
