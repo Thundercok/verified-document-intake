@@ -56,7 +56,7 @@ The local server exposes:
 | GET /api/benchmarks/ocr | OCR benchmark metrics |
 | POST /api/verify | Deterministic verifier groups |
 
-POST /api/verify accepts JSON with a kind and payload. Supported kinds are cccd, mst_amount, date_address, and pdf_text. The exact fields and response contract are enforced by the implementation and covered by API tests.
+POST /api/verify accepts JSON with a kind and payload. Supported kinds are cccd, mst_amount, date_address, and pdf_text. The payload fields and response shape are listed in [docs/GUIDE.md](docs/GUIDE.md#3-api-contracts) and covered by API tests.
 
 Example:
 

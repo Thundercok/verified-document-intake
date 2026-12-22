@@ -14,20 +14,21 @@ Requirements:
 Install dependencies and start the development server:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
 The app is served at `http://localhost:3000` by default.
 
-Run the same checks used by CI:
+Run the same Node checks as the CI `build` job:
 
 ```bash
-npm run lint
+npm run lint    # type-checks src/, server.ts and tests/
+npm test
 npm run build
 ```
 
-Run `npm test` for the core verifier contract tests. Type-checking and a successful build are separate checks, not substitutes for behavioral tests.
+`npm test` runs the verifier and API contract tests. Type-checking and a successful build are separate checks, not substitutes for behavioral tests. CI also runs two Python jobs, `training` (`training/requirements.txt`, then `python -m pytest -rs` in `training/`) and `audit-scripts` (`audits/real_scans/requirements.txt`, then `python -m pytest -rs tests` from the repository root); see `.github/workflows/ci.yml`.
 
 ## 2. Application boundaries
 
@@ -41,7 +42,9 @@ The current workbench is not an OCR engine and does not process arbitrary upload
 
 ## 3. API contracts
 
-The core verifier contracts have Node test-runner coverage in `tests/verify.test.ts`. Extend this suite when changing parsing, normalization, or gate behavior.\n\nThe current API routes are:
+The core verifier contracts have Node test-runner coverage in `tests/verify.test.ts`. Extend this suite when changing parsing, normalization, or gate behavior. API behavior is covered by `tests/api.test.ts`.
+
+The current API routes are:
 
 - `GET /api/health`
 - `GET /api/overview`
@@ -49,12 +52,18 @@ The core verifier contracts have Node test-runner coverage in `tests/verify.test
 - `GET /api/benchmarks/ocr`
 - `POST /api/verify`
 
-The verification endpoint dispatches on `kind`:
+`POST /api/verify` takes `Content-Type: application/json` and a body `{"kind": ..., "payload": {...}}`. Payload fields are strings; all are optional except `text`:
 
-- `cccd`
-- `mst_amount`
-- `date_address`
-- `pdf_text`
+| `kind` | `payload` fields |
+| --- | --- |
+| `cccd` | `number`, `secondNumber`, `birthDate`, `sex`, `birthPlace`, `nameA`, `nameB` |
+| `mst_amount` | `mst`, `amountDigits`, `amountWords` |
+| `date_address` | `dateA`, `dateB`, `addrA`, `addrB`, `toneText` |
+| `pdf_text` | `text` (required) |
+
+`pdf_text` answers `{cleaned, joins, ligaturesReplaced, softHyphensRemoved}`. The other kinds answer `{parsed, checks, gate}`: each check has a `verdict` (`match`, `mismatch` or `undetermined`), and `gate.action` is `ACCEPT` only when every check matched, otherwise `ABSTAIN`. An unknown kind or field gets `400` with the valid ones listed, and every API error, including an unknown `/api` route, is JSON `{"error": ...}`. The field names live in `VERIFIER_PAYLOAD_FIELDS` (`src/lib/api/validation.ts`); keep this table in step with it.
+
+`GET /api/dataset` takes `q`, `batch`, `docType`, `source` (`all`, `scan`, `digital`), `gate` (`all`, `accepted`, `abstained`), `page` (from 1) and `limit` (clamped to 10-100, default 25). An unknown parameter, a repeated one, or a value it cannot read is answered with `400`, never ignored.
 
 When changing these contracts, update the corresponding UI caller and keep invalid input behavior explicit. A deterministic consistency check is not the same thing as source-grounded verification.
 
