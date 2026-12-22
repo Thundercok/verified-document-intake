@@ -118,6 +118,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
+                aria-current={active ? 'page' : undefined}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md transition-colors text-left cursor-pointer ${
                   active
                     ? 'bg-slate-900 text-white'
@@ -162,7 +163,7 @@ export default function App() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <nav className="p-3 space-y-1">
+            <nav className="p-3 space-y-1" aria-label="Primary navigation">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = section === item.id;
@@ -171,6 +172,7 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => handleNavClick(item.id)}
+                    aria-current={active ? 'page' : undefined}
                     className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md transition-colors text-left cursor-pointer ${
                       active
                         ? 'bg-slate-900 text-white'

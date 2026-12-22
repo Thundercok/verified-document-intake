@@ -242,6 +242,7 @@ export function VerificationWorkbench() {
               key={id}
               type="button"
               onClick={() => setTab(id)}
+              aria-pressed={tab === id}
               className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 tab === id
                   ? 'bg-white text-slate-900 shadow-xs'
