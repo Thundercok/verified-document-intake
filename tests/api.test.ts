@@ -143,6 +143,18 @@ test('PORT is validated before listening', async () => {
   }
 });
 
+test('startup names the real address and warns when HOST is not loopback', async () => {
+  const { isLoopbackHost, listenUrl } = await import('../server');
+  for (const host of ['127.0.0.1', '127.0.1.1', 'localhost', 'LOCALHOST', '::1']) {
+    assert.equal(isLoopbackHost(host), true, host);
+  }
+  for (const host of ['0.0.0.0', '::', '192.168.1.5', 'example.com', '127.0.0.1.example.com']) {
+    assert.equal(isLoopbackHost(host), false, host);
+  }
+  assert.equal(listenUrl('127.0.0.1', 3000), 'http://127.0.0.1:3000');
+  assert.equal(listenUrl('::1', 3000), 'http://[::1]:3000');
+});
+
 test('verify API and the browser workbench share one implementation per form', async () => {
   const { runCccdForm, runDateAddressForm, runMstAmountForm } = await import('../src/lib/verify/forms');
   const cccd = {

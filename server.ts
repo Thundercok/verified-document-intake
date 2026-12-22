@@ -56,6 +56,7 @@ function isDocAccepted(doc: VbcpDocument): boolean {
 
 export async function createApp(options: { mountFrontend?: boolean } = {}) {
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -288,12 +289,32 @@ export function parseListenPort(raw: string | undefined): number {
   return port;
 }
 
+export function isLoopbackHost(host: string): boolean {
+  const h = host.trim().toLowerCase();
+  return h === 'localhost' || h === '::1' || h === '[::1]' || /^127(\.\d{1,3}){3}$/.test(h);
+}
+
+/** URL to print for a listening address; IPv6 literals need brackets. */
+export function listenUrl(host: string, port: number): string {
+  const shown = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  return `http://${shown}:${port}`;
+}
+
 async function startServer() {
   const host = process.env.HOST ?? '127.0.0.1';
   const port = parseListenPort(process.env.PORT);
   const app = await createApp();
   const server = app.listen(port, host, () => {
-    console.log(`Verified Document Intake workbench listening on http://${host}:${port}`);
+    // PORT=0 picks a free port; print the one actually bound.
+    const address = server.address();
+    const boundPort = typeof address === 'object' && address !== null ? address.port : port;
+    console.log(`Verified Document Intake workbench listening on ${listenUrl(host, boundPort)}`);
+    if (!isLoopbackHost(host)) {
+      console.warn(
+        `HOST=${host} makes the workbench reachable from other machines. The API has no authentication; ` +
+          'use this only on a network you trust.',
+      );
+    }
   });
   server.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EADDRINUSE') {
