@@ -71,6 +71,30 @@ def missing_training_packages() -> list[str]:
     return [name for name in TRAINING_PACKAGES if find_spec(name) is None]
 
 
+def position_limit(max_position_embeddings: int, pad_token_id: int | None) -> int:
+    """Longest window the model can embed.
+
+    LayoutLMv3 (like RoBERTa) numbers real tokens from ``pad_token_id + 1``, so
+    ``microsoft/layoutlmv3-base`` (514 positions, pad id 1) takes 512 tokens.
+    """
+    return max_position_embeddings - (pad_token_id + 1 if pad_token_id is not None else 0)
+
+
+def check_max_length(max_length: int, max_position_embeddings: int, pad_token_id: int | None, model: str) -> None:
+    """Refuse a --max-length the model cannot embed, before anything is downloaded or encoded.
+
+    A longer window used to pass encoding and fail mid-training with
+    ``IndexError: index out of range in self`` on the first document longer
+    than the model's limit (FUNSD train id 3 at --max-length 1024).
+    """
+    limit = position_limit(max_position_embeddings, pad_token_id)
+    if max_length > limit:
+        raise SystemExit(
+            f"--max-length {max_length} is longer than {model} can embed ({limit} tokens). "
+            f"Use --max-length {limit} or less; longer documents are split into windows anyway."
+        )
+
+
 def _head(split: Any, limit: int | None) -> Any:
     return split if limit is None else split.select(range(min(limit, len(split))))
 
@@ -140,10 +164,12 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
             "Install: pip install -r requirements.txt torch accelerate (see training/README.md, Fine-tuning)."
         )
     from transformers import (
-        LayoutLMv3ForTokenClassification, LayoutLMv3Processor, Trainer, TrainingArguments,
+        AutoConfig, LayoutLMv3ForTokenClassification, LayoutLMv3Processor, Trainer, TrainingArguments,
         default_data_collator, set_seed,
     )
 
+    config = AutoConfig.from_pretrained(args.model)
+    check_max_length(args.max_length, config.max_position_embeddings, config.pad_token_id, args.model)
     set_seed(args.seed)
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

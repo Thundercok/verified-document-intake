@@ -61,3 +61,20 @@ def test_missing_torch_stops_before_any_download(monkeypatch):
     with pytest.raises(SystemExit) as stop:
         train.main(["--output-dir", "out"])
     assert "torch, accelerate" in str(stop.value) and "Nothing was downloaded" in str(stop.value)
+
+
+def test_layoutlmv3_base_takes_512_tokens():
+    from kie.train import position_limit
+
+    # microsoft/layoutlmv3-base config: max_position_embeddings 514, pad_token_id 1
+    assert position_limit(514, 1) == 512
+    assert position_limit(512, None) == 512
+
+
+def test_max_length_beyond_the_model_stops_before_any_download():
+    from kie.train import check_max_length
+
+    check_max_length(512, 514, 1, "microsoft/layoutlmv3-base")
+    with pytest.raises(SystemExit) as stop:
+        check_max_length(1024, 514, 1, "microsoft/layoutlmv3-base")
+    assert "--max-length 1024" in str(stop.value) and "512 tokens" in str(stop.value)
