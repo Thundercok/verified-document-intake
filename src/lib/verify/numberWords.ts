@@ -192,16 +192,43 @@ const CURRENCY_PREFIX = /^\s*(vnđ|vnd|₫)\s*/u;
 const PLAIN_DIGITS = /^[0-9]+$/;
 const GROUPED_DIGITS = /^[0-9]{1,3}(?:([.,])[0-9]{3})(?:\1[0-9]{3})*$/;
 
+// What a copied amount cell carries around the number: a label without a colon
+// ("Thành tiền 12.450.000"), brackets, a closing full stop or comma, a note in brackets.
+const DIGIT_LABEL_WORDS = new Set([...LABEL_WORDS, 'thành', 'hàng', 'giá', 'trị', 'phải', 'trả', 'cần', 'vnd', 'vnđ']);
+const TRAILING_NOTE = /\s*\([^0-9()]*\)[\s.,;]*$/u;
+const EDGE_PUNCT_END = /[\s.,;()\]”"'’-]+$/u;
+const EDGE_PUNCT_START = /^[\s(\[“"'‘]+/u;
+
+function dropDigitLabel(text: string): string {
+  const m = /^([\p{L}\s]+?)\s*(?=[0-9₫])/u.exec(text);
+  if (!m) return text;
+  const words = clean(m[1]).split(' ').filter(Boolean);
+  return words.length > 0 && words.every((w) => DIGIT_LABEL_WORDS.has(w)) ? text.slice(m[0].length) : text;
+}
+
+// "(1.000.000)" is a negative amount in accounts; brackets around the whole number are not stripped.
+const BRACKETED_AMOUNT = /^\s*\(\s*[0-9][0-9.,\s]*(?:đồng|vnđ|vnd|đ|₫)?\s*\)[\s.,;]*$/u;
+
 export function parseAmountDigits(text: string): number {
-  const s = dropNumberLabel(text)
-    .normalize('NFC')
-    .trim()
-    .toLowerCase()
-    .replace(END_MARK, '')
-    .replace(WHOLE_MARK, '')
-    .replace(CURRENCY_SUFFIX, '')
-    .replace(CURRENCY_PREFIX, '')
-    .replace(/\s+/g, '');
+  let t = dropNumberLabel(text).normalize('NFC').trim().toLowerCase();
+  if (BRACKETED_AMOUNT.test(t)) {
+    throw new Error(`amount in brackets "${text}" may be negative (accounting style): write it without brackets`);
+  }
+  for (let pass = 0; pass < 4; pass++) {
+    const before = t;
+    t = dropDigitLabel(
+      t
+        .replace(TRAILING_NOTE, '')
+        .replace(END_MARK, '')
+        .replace(WHOLE_MARK, '')
+        .replace(EDGE_PUNCT_END, '')
+        .replace(EDGE_PUNCT_START, '')
+        .replace(CURRENCY_SUFFIX, '')
+        .replace(CURRENCY_PREFIX, ''),
+    );
+    if (t === before) break;
+  }
+  const s = t.replace(/\s+/g, '');
 
   const exact = (digits: string): number => {
     const value = Number(digits);

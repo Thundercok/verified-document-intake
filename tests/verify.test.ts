@@ -382,3 +382,21 @@ test('an address part absent from both copies is not reported as missing on one 
   assert.match(one.detail, /street detail missing on one side/);
   assert.match(compareAddresses('Quận 3, TP. HCM', 'Q3, Hồ Chí Minh').detail, /commune missing on both sides/);
 });
+
+test('an amount copied with its cell label, brackets, a full stop or a note still reads', () => {
+  for (const s of [
+    '12.450.000.',
+    '12.450.000)',
+    'Thành tiền 12.450.000',
+    'Cộng tiền hàng: 12.450.000 (đã gồm VAT)',
+    'Thành tiền VND 12,450,000',
+    '12.450.000 (đồng)',
+    '"12.450.000 đ",',
+  ]) {
+    assert.equal(parseAmountDigits(s), 12450000, s);
+  }
+  // still refused: a bracketed (possibly negative) amount, other currencies, ranges, unknown labels
+  for (const s of ['(1.000.000)', 'Số tiền: (1.000.000 đ)', '-1.000.000', '12.450.000 USD', '12.450.000 - 13.000.000', 'abc 12.450.000']) {
+    assert.throws(() => parseAmountDigits(s), Error, s);
+  }
+});
