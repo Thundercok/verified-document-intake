@@ -19,6 +19,7 @@ training stack.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from dataclasses import dataclass
@@ -408,6 +409,43 @@ def encode_labels(labels: Sequence[str], label_names: Sequence[str]) -> list[int
     return [label2id[label] for label in labels]
 
 
+def cord_record_id(document: CordDocument) -> str:
+    """``cord-<split>-<image_id>``; refuses a record that has neither, so two documents never share an id.
+
+    ``kie.evaluate.word_predictions`` keys predictions by this id: a shared id would merge two
+    documents (or one train and one test document) under one key.
+    """
+    if document.split is None or document.image_id is None:
+        raise CordFormatError("meta.split and meta.image_id are needed for a unique record id")
+    return f"cord-{document.split}-{document.image_id}"
+
+
+def document_fingerprint(ground_truth: str | Mapping[str, Any]) -> str:
+    """sha256 of a document's content (image size + every line's category and word texts/quads),
+    independent of ``meta.split``/``image_id``: equal fingerprints mean the same receipt annotation."""
+    document = parse_ground_truth(ground_truth)
+    payload = {
+        "size": [document.image_size.width, document.image_size.height],
+        "lines": [[line.category, [[w.text, list(w.quad), w.is_key] for w in line.words]] for line in document.lines],
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def check_disjoint_splits(splits: Mapping[str, Iterable[str | Mapping[str, Any]]]) -> dict[str, int]:
+    """Raise if any two named splits share a document fingerprint; return documents per split."""
+    seen: dict[str, str] = {}
+    counts: dict[str, int] = {}
+    for name, ground_truths in splits.items():
+        counts[name] = 0
+        for ground_truth in ground_truths:
+            counts[name] += 1
+            fp = document_fingerprint(ground_truth)
+            if fp in seen and seen[fp] != name:
+                raise CordFormatError(f"document {fp[:12]} is in both {seen[fp]} and {name}")
+            seen.setdefault(fp, name)
+    return counts
+
+
 def to_funsd_record(
     ground_truth: str | Mapping[str, Any],
     label_names: Sequence[str],
@@ -420,7 +458,7 @@ def to_funsd_record(
     document = parse_ground_truth(ground_truth)
     example = convert_document(document, box_level=box_level, key_mode=key_mode)
     if record_id is None:
-        record_id = f"cord-{document.split or 'unknown'}-{document.image_id}"
+        record_id = cord_record_id(document)
     return {
         "id": record_id,
         "words": example.words,

@@ -110,6 +110,11 @@ def load_splits(args: argparse.Namespace) -> tuple[list[str], Any, dict[str, Any
     funsd = load_dataset("nielsr/funsd") if use_funsd else None
     cord = load_dataset("naver-clova-ix/cord-v2") if use_cord else None
 
+    if cord:
+        from .cord_bio import check_disjoint_splits
+
+        # CORD's own splits are taken as given; refuse to train if a receipt annotation is in two of them.
+        check_disjoint_splits({name: cord[name]["ground_truth"] for name in ("train", "validation", "test")})
     funsd_names = funsd["train"].features["ner_tags"].feature.names if funsd else ["O"]
     cord_names = (
         cord_label_names_from_split(cord["train"], cord["validation"], cord["test"], key_mode=args.key_mode)

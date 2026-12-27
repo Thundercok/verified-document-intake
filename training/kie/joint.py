@@ -16,6 +16,7 @@ from .cord_bio import (
     CordFormatError,
     bio_label_names,
     collect_entities,
+    cord_record_id,
     convert_document,
     encode_labels,
     parse_ground_truth,
@@ -150,7 +151,7 @@ def _cord_row_to_funsd(
             )
     converted = convert_document(document, box_level=box_level, key_mode=key_mode)
     record = {
-        "id": f"cord-{document.split or 'unknown'}-{document.image_id}",
+        "id": cord_record_id(document),
         "words": converted.words,
         "bboxes": converted.bboxes,
         "ner_tags": encode_labels(converted.labels, label_names),
