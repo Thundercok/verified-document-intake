@@ -63,3 +63,15 @@ test('an impossible number before a labelled date does not hide the date', () =>
   assert.throws(() => parseDate('15/2024'), /month 15/);
   assert.throws(() => parseDate('ngày 31/02/2024'), /day 31/);
 });
+
+test('a field label with ngày, or a time after the year, does not break the date', () => {
+  for (const s of [
+    'Sinh ngày: ngày 05 tháng 03 năm 2024',
+    'Ngày cấp: ngày 05 tháng 03 năm 2024 tại Hà Nội',
+    'ngày 05 tháng 03 năm 2024 10:30',
+    'Hà Nội, ngày 5 tháng ba năm 2024 10:30',
+  ]) {
+    assert.equal(parseDate(s).formatted, '05/03/2024', s);
+  }
+  assert.equal(parseDate('ngày 05 tháng 03 năm 20 24').formatted, '05/03/2024');
+});

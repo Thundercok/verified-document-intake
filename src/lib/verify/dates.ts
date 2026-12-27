@@ -74,7 +74,13 @@ function parseYearValue(tok: string[]): number | null {
   if (tok.length === 0) return null;
   let end = 1;
   if (/^[0-9]+$/.test(tok[0])) {
-    while (end < tok.length && /^[0-9]+$/.test(tok[end])) end++;
+    // Digits split by OCR ("20 24") join into one year, but never past 4 digits: in
+    // "năm 2024 10:30" the time is not part of the year.
+    let digits = tok[0].length;
+    while (end < tok.length && /^[0-9]+$/.test(tok[end]) && digits + tok[end].length <= 4) {
+      digits += tok[end].length;
+      end++;
+    }
   } else {
     end = 0;
     for (let n = tok.length; n >= 1 && end === 0; n--) {
@@ -99,11 +105,13 @@ function parseLabelled(tokens: string[]): PartialDate {
   let day: number | null = null;
   const ngayIdx = tok.indexOf('ngày');
   if (ngayIdx !== -1) {
-    const start = ngayIdx + 1;
-    const thangIdx = tok.indexOf('tháng', start);
+    const thangIdx = tok.indexOf('tháng', ngayIdx + 1);
     if (thangIdx === -1) {
       throw new Error("'ngày' without 'tháng'");
     }
+    // The day follows the last 'ngày' before 'tháng': in "Sinh ngày: ngày 05 tháng 03 …" or
+    // "Ngày cấp: ngày 05 …" the first 'ngày' belongs to the field label.
+    const start = tok.lastIndexOf('ngày', thangIdx) + 1;
     const dayTok = tok.slice(start, thangIdx).filter((t) => !DAY_PREFIX.has(t));
     day = parseTokenValue(dayTok);
     tok = tok.slice(thangIdx);
