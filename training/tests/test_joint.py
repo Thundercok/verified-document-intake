@@ -282,3 +282,32 @@ def test_joint_rows_go_through_one_layoutlmv3_processor(box_level):
             if word_id is not None:
                 assert box == batch["bboxes"][index][word_id]
     assert len(encoding["pixel_values"]) == joint.num_rows
+
+
+def test_cord_label_list_comes_from_train_only_and_names_test_only_entities():
+    """VDI-07: the label list must not depend on the test split."""
+    from kie.joint import cord_training_label_names
+
+    train_rows, test_rows = [ROWS[1]["ground_truth"]], [ROWS[0]["ground_truth"]]
+    names, unseen = cord_training_label_names(train_rows, {"validation": train_rows, "test": train_rows})
+    assert names == bio_label_names(collect_categories(train_rows)) and unseen == {}
+
+    with pytest.raises(SystemExit, match=r"test: MENU\.CNT, .*--allow-eval-only-labels") as stop:
+        cord_training_label_names(train_rows, {"validation": train_rows, "test": test_rows})
+    assert "validation" not in str(stop.value)
+
+    names, unseen = cord_training_label_names(train_rows, {"test": test_rows}, allow_eval_only=True)
+    train_names = bio_label_names(collect_categories(train_rows))
+    assert names[: len(train_names)] == train_names  # training ids unchanged by the test set
+    only_test = set(collect_categories(test_rows)) - set(collect_categories(train_rows))
+    assert unseen["test"] == sorted(c.upper() for c in only_test)
+    assert set(names) == set(bio_label_names(collect_categories(train_rows + test_rows)))
+
+
+def test_cord_label_list_key_mode_key_counts_key_entities():
+    from kie.cord_bio import collect_entities
+    from kie.joint import cord_training_label_names
+
+    rows = [ROWS[1]["ground_truth"]]
+    names, unseen = cord_training_label_names(rows, {"test": rows}, key_mode="key")
+    assert names == bio_label_names(collect_entities(rows, key_mode="key")) and unseen == {}

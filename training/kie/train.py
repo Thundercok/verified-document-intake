@@ -48,6 +48,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-train-docs", type=int, default=None, help="per source dataset")
     parser.add_argument("--max-eval-docs", type=int, default=None, help="per test set")
     parser.add_argument("--fp16", action="store_true")
+    parser.add_argument("--allow-eval-only-labels", action="store_true",
+                        help="CORD labels come from the train split only; keep entities seen only in "
+                             "validation/test as untrainable classes instead of stopping")
     args = parser.parse_args(argv)
     if not 0 <= args.stride < args.max_length:
         parser.error("--stride must be in [0, --max-length)")
@@ -99,11 +102,12 @@ def _head(split: Any, limit: int | None) -> Any:
     return split if limit is None else split.select(range(min(limit, len(split))))
 
 
-def load_splits(args: argparse.Namespace) -> tuple[list[str], Any, dict[str, Any]]:
-    """Label names, the training split and ``{name: test split}`` in the joint schema."""
+def load_splits(args: argparse.Namespace) -> tuple[list[str], Any, dict[str, Any], dict[str, list[str]]]:
+    """Label names, the training split, ``{name: test split}`` in the joint schema, and the CORD
+    entities that only evaluation splits contain (``{split: [entity, ...]}``)."""
     from datasets import concatenate_datasets, load_dataset
 
-    from .joint import convert_cord_split, cord_label_names_from_split, merge_label_names, remap_funsd_split
+    from .joint import convert_cord_split, cord_training_label_names, merge_label_names, remap_funsd_split
 
     use_funsd = args.data in ("funsd", "joint")
     use_cord = args.data in ("cord", "joint")
@@ -116,10 +120,14 @@ def load_splits(args: argparse.Namespace) -> tuple[list[str], Any, dict[str, Any
         # CORD's own splits are taken as given; refuse to train if a receipt annotation is in two of them.
         check_disjoint_splits({name: cord[name]["ground_truth"] for name in ("train", "validation", "test")})
     funsd_names = funsd["train"].features["ner_tags"].feature.names if funsd else ["O"]
-    cord_names = (
-        cord_label_names_from_split(cord["train"], cord["validation"], cord["test"], key_mode=args.key_mode)
-        if cord else ["O"]
-    )
+    cord_names, eval_only = ["O"], {}
+    if cord:
+        # train only: the model's classes must not depend on the test set (VDI-07)
+        cord_names, eval_only = cord_training_label_names(
+            cord["train"]["ground_truth"],
+            {name: cord[name]["ground_truth"] for name in ("validation", "test")},
+            key_mode=args.key_mode, allow_eval_only=args.allow_eval_only_labels,
+        )
     label_names = merge_label_names(funsd_names, cord_names)
 
     train_parts, tests = [], {}
@@ -131,7 +139,7 @@ def load_splits(args: argparse.Namespace) -> tuple[list[str], Any, dict[str, Any
         train_parts.append(convert_cord_split(_head(cord["train"], args.max_train_docs), **convert))
         tests["cord-test"] = convert_cord_split(_head(cord["test"], args.max_eval_docs), **convert)
     train = concatenate_datasets(train_parts) if len(train_parts) > 1 else train_parts[0]
-    return label_names, train, tests
+    return label_names, train, tests, eval_only
 
 
 def to_windows(split: Any, processor: Any, args: argparse.Namespace) -> Any:
@@ -179,7 +187,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    label_names, train, tests = load_splits(args)
+    label_names, train, tests, eval_only = load_splits(args)
     processor = LayoutLMv3Processor.from_pretrained(args.model, apply_ocr=False)
     train_windows = to_windows(train, processor, args).select_columns(MODEL_COLUMNS).with_format("torch")
     test_windows = {name: to_windows(split, processor, args) for name, split in tests.items()}
@@ -221,11 +229,13 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
             "max_length": args.max_length, "stride": args.stride, "epochs": args.epochs,
             "max_steps": args.max_steps, "learning_rate": args.learning_rate, "batch_size": args.batch_size,
             "grad_accum": args.grad_accum, "seed": args.seed, "fp16": args.fp16,
+            "allow_eval_only_labels": args.allow_eval_only_labels,
             "train_documents": len(train), "train_windows": len(train_windows),
             "max_train_docs": args.max_train_docs, "max_eval_docs": args.max_eval_docs,
         },
         "train_loss": train_result.training_loss,
         "label_names": label_names,
+        "eval_only_entities": eval_only,
         "test": {
             name: {"documents": len(split), "windows": len(test_windows[name]),
                    **score_split(trainer, split, test_windows[name], label_names)}

@@ -386,8 +386,8 @@ def collect_entities(
 def bio_label_names(categories: Iterable[str]) -> list[str]:
     """``["O", "B-X", "I-X", ...]`` with entities in sorted order.
 
-    Build it once from every split you will train or evaluate on and store it
-    with the model; label ids are positions in this list.
+    Build it from the training split (``kie.joint.cord_training_label_names``) and
+    store it with the model; label ids are positions in this list.
     """
     entities = sorted({category_to_entity(category) for category in categories})
     if not entities:

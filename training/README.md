@@ -24,7 +24,7 @@ workbench and is not used by the web app.
 | Line boxes | Optional: `box_level="line"` (in `convert_ground_truth`, `to_funsd_record`, `convert_cord_split`) gives every word of a line the union of that line's clamped word boxes, normalised the same way. Default is `"word"`. FUNSD rows always keep their own word boxes. |
 | Label | `category.upper()` as the entity: `menu.nm` → `B-MENU.NM`, `I-MENU.NM`. Spans never cross lines, so two adjacent lines of the same category stay two spans. Inside a line a new `B-` starts whenever the entity changes. |
 | Key words | `key_mode` decides how words with `is_key = 1` (e.g. `TOTAL`, `CASH`) are labelled. `"o"` (default): key words are `O`, so the span holds only the value, as in `gt_parse`. `"key"`: key words get their own entity `<CATEGORY>.KEY`. `"merge"`: key words share the value's span, which is the labelling of the first version of this converter. Every mode returns `is_key` and `line_index` per word, so the choice can be changed without re-reading CORD. |
-| Label list | `["O", "B-X", "I-X", ...]`, entities sorted. Build it from every split you use with the same `key_mode` as the conversion (`cord_label_names_from_split(train, validation, test, key_mode="o")`) and save both with the model. An unseen label raises; it is never mapped to `O`. |
+| Label list | `["O", "B-X", "I-X", ...]`, entities sorted. Build it from the **training split only** with the same `key_mode` as the conversion (`cord_training_label_names(train_gts, {"validation": ..., "test": ...}, key_mode="o")`), so the model's classes do not depend on the test set, and save both with the model. An entity that only validation/test contain stops `kie.train` with its name; `--allow-eval-only-labels` keeps it as an untrainable class (gold spans stay and count as misses, listed under `eval_only_entities` in `metrics.json`). An unseen label raises; it is never mapped to `O`. |
 | Joint space | `merge_label_names(funsd_names, cord_names)` keeps FUNSD ids 0-6 and appends the CORD labels. |
 
 Schemas were checked against the Hugging Face Hub on 2026-12-14:
@@ -42,13 +42,15 @@ or `PYTHONPATH=training` (from the repo root) for a script saved elsewhere.
 ```python
 from datasets import concatenate_datasets, load_dataset
 from kie.joint import (
-    convert_cord_split, cord_label_names_from_split, merge_label_names, remap_funsd_split,
+    convert_cord_split, cord_training_label_names, merge_label_names, remap_funsd_split,
 )
 
 cord = load_dataset("naver-clova-ix/cord-v2")
 funsd = load_dataset("nielsr/funsd")
 
-cord_names = cord_label_names_from_split(cord["train"], cord["validation"], cord["test"])
+cord_names, eval_only = cord_training_label_names(
+    cord["train"]["ground_truth"], {s: cord[s]["ground_truth"] for s in ("validation", "test")},
+)
 funsd_names = funsd["train"].features["ner_tags"].feature.names
 labels = merge_label_names(funsd_names, cord_names)
 

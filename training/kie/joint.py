@@ -6,7 +6,7 @@ import ``datasets`` lazily so the core converter stays dependency-free.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, Mapping, Sequence
 
 from .cord_bio import (
     BBOX_SCALE,
@@ -99,6 +99,40 @@ def cord_label_names_from_split(*splits: "Dataset", key_mode: KeyMode = "o") -> 
     return bio_label_names(collect_entities(ground_truths, key_mode=key_mode))
 
 
+def cord_training_label_names(
+    train_ground_truths: Iterable[str | Mapping[str, Any]],
+    eval_ground_truths: Mapping[str, Iterable[str | Mapping[str, Any]]],
+    *,
+    key_mode: KeyMode = "o",
+    allow_eval_only: bool = False,
+) -> tuple[list[str], dict[str, list[str]]]:
+    """CORD label list from the training split only, and the entities each eval split adds.
+
+    The label list used to be built from train + validation + test, so the model's classes
+    depended on the test set. A test-only entity is untrainable: with ``allow_eval_only`` it is
+    appended after the training labels (its gold spans stay in the test set and count as misses);
+    without it the run stops, naming the entities, before anything is trained.
+    """
+    names = bio_label_names(collect_entities(train_ground_truths, key_mode=key_mode))
+    known = {name.partition("-")[2] for name in names[1:]}
+    unseen = {
+        split: sorted(set(collect_entities(gts, key_mode=key_mode)) - known)
+        for split, gts in eval_ground_truths.items()
+    }
+    unseen = {split: entities for split, entities in unseen.items() if entities}
+    if unseen and not allow_eval_only:
+        listed = "; ".join(f"{split}: {', '.join(entities)}" for split, entities in unseen.items())
+        raise SystemExit(
+            f"CORD evaluation entities that the training split never shows ({listed}). The label list is built "
+            "from train only; pass --allow-eval-only-labels to keep them as untrainable classes "
+            "(their gold spans then count as misses)."
+        )
+    extra = sorted({entity for entities in unseen.values() for entity in entities})
+    for entity in extra:
+        names.extend((f"B-{entity}", f"I-{entity}"))
+    return names, unseen
+
+
 def funsd_compatible_features(label_names: Sequence[str]) -> "Features":
     from datasets import ClassLabel, Features, Image, Sequence as HfSequence, Value
 
@@ -168,8 +202,8 @@ def _cord_row_at(example: dict[str, Any], index: int, **kwargs: Any) -> dict[str
         raise CordFormatError(f"row {index}: {error}") from error
     except KeyError as error:
         raise KeyError(
-            f"row {index}: {error.args[0]}. Build label_names with cord_label_names_from_split(...,"
-            f" key_mode={kwargs['key_mode']!r}) over every split you convert"
+            f"row {index}: {error.args[0]}. Build label_names with cord_training_label_names(...,"
+            f" key_mode={kwargs['key_mode']!r}); an entity only evaluation splits contain needs allow_eval_only"
         ) from error
 
 
