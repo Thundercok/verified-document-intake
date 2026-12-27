@@ -62,6 +62,26 @@ function parseTokenValue(tok: string[]): number | null {
   return parseNumberWords(tok.join(' '));
 }
 
+/**
+ * The year after 'năm': the leading digit tokens, or the longest leading run of number words.
+ * Text after the year ("năm 2026 của Bộ trưởng", "năm 2024 (TT 12/2023)") is not part of it.
+ */
+function parseYearValue(tok: string[]): number | null {
+  if (tok.length === 0) return null;
+  let digits = 0;
+  while (digits < tok.length && /^[0-9]+$/.test(tok[digits])) digits++;
+  if (digits > 0) return Number(tok.slice(0, digits).join(''));
+  let firstError: unknown = null;
+  for (let end = tok.length; end > 0; end--) {
+    try {
+      return parseTokenValue(tok.slice(0, end));
+    } catch (err) {
+      firstError ??= err;
+    }
+  }
+  throw firstError;
+}
+
 function parseLabelled(tokens: string[]): PartialDate {
   let tok = [...tokens];
   let day: number | null = null;
@@ -82,7 +102,7 @@ function parseLabelled(tokens: string[]): PartialDate {
       if (tok[j] !== 'năm') continue;
       try {
         return createPartialDate(
-          parseTokenValue(tok.slice(j + 1)),
+          parseYearValue(tok.slice(j + 1)),
           parseTokenValue(tok.slice(1, j)),
           day,
         );
@@ -97,12 +117,46 @@ function parseLabelled(tokens: string[]): PartialDate {
   }
   const namIdx = tok.indexOf('năm');
   if (namIdx !== -1) {
-    return createPartialDate(parseTokenValue(tok.slice(namIdx + 1)), null, day);
+    return createPartialDate(parseYearValue(tok.slice(namIdx + 1)), null, day);
   }
   throw new Error(`${NO_DATE}: write dd/mm/yyyy or 'ngày … tháng … năm …'`);
 }
 
+/** Split tokens into one run per labelled date: each starts at its 'ngày' (or at 'tháng' without one). */
+function labelledSegments(tokens: string[]): string[][] {
+  const starts: number[] = [];
+  let from = 0;
+  tokens.forEach((t, i) => {
+    if (t !== 'tháng') return;
+    const ngay = tokens.lastIndexOf('ngày', i);
+    starts.push(ngay >= from ? ngay : i);
+    from = i + 1;
+  });
+  if (starts.length < 2) return [tokens];
+  return starts.map((start, k) => tokens.slice(k === 0 ? 0 : start, starts[k + 1] ?? tokens.length));
+}
+
+// Any d/m/yyyy, also one that the NOT_CONTINUED guard skips because another date follows it.
+const ANY_DMY = /(?<![0-9])([0-9]{1,2})\s*([/.-])\s*([0-9]{1,2})\s*\2\s*([0-9]{4})(?![0-9])/g;
+
+function distinctNumericDates(raw: string): string[] {
+  const seen = new Set<string>();
+  for (const m of raw.matchAll(ANY_DMY)) {
+    try {
+      seen.add(createPartialDate(Number(m[4]), Number(m[3]), Number(m[1])).formatted);
+    } catch {
+      // not a date (e.g. 45/13/2024); the strict reading reports it
+    }
+  }
+  return [...seen];
+}
+
 function numericReading(raw: string): PartialDate | null {
+  const dates = distinctNumericDates(raw);
+  if (dates.length > 1) {
+    // "1/1/2026 - 3/1/2026" used to read as 03/01/2026: a range or two dates is not one date
+    throw new Error(`two different dates in one field (${dates.join(' and ')})`);
+  }
   const dmy = DMY.exec(raw);
   if (dmy) {
     return createPartialDate(Number(dmy[4]), Number(dmy[3]), Number(dmy[1]));
@@ -121,11 +175,21 @@ export function parseDate(text: string): PartialDate {
   const numeric = numericReading(raw);
   if (tokens.includes('tháng') || tokens.includes('năm')) {
     let labelled: PartialDate | null = null;
-    try {
-      labelled = parseLabelled(tokens);
-    } catch {
-      labelled = null;
+    const readings = labelledSegments(tokens).map((segment) => {
+      try {
+        return parseLabelled(segment);
+      } catch {
+        return null;
+      }
+    });
+    const distinct = [...new Set(readings.filter((r): r is PartialDate => r !== null).map((r) => r.formatted))];
+    if (distinct.length > 1) {
+      throw new Error(`two different dates in one field (${distinct.join(' and ')})`);
     }
+    if (readings.length > 1 && readings.includes(null)) {
+      throw new Error(`${readings.length} 'tháng … năm …' dates in one field and not all of them parse`);
+    }
+    labelled = readings.find((r) => r !== null) ?? null;
     if (numeric && labelled && numeric.formatted !== labelled.formatted) {
       throw new Error(`two different dates in one field (${numeric.formatted} and ${labelled.formatted})`);
     }
