@@ -341,7 +341,8 @@ def fmt(c: dict | None) -> str:
     return f"{c['accepted']}/{c['n']}, {c['wrong']} wrong" if c else "—"
 
 
-def summary() -> str:
+def render_summary() -> str:
+    """SUMMARY.md as it follows from the records on disk."""
     metas = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(RECORDS.glob("b*_v*.json"))]
     metas.sort(key=lambda m: (m["in_sample"], m["batch"], m["version"]))
     out = [
@@ -366,7 +367,11 @@ def summary() -> str:
             f"| {m['batch']} | {ver} | {fmt(m['claim'])} | {fmt(m['frozen_code'])} | {fmt(r)} | {pct(r['coverage'])} | "
             f"{pct(r['upper'])} | {r['p']:.3f} | {'yes' if r['certified'] else 'no'} | {rep} |"
         )
-    text = "\n".join(out) + "\n"
+    return "\n".join(out) + "\n"
+
+
+def summary() -> str:
+    text = render_summary()
     (RECORDS / "SUMMARY.md").write_text(text, encoding="utf-8")
     return text
 

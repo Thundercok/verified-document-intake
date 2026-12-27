@@ -20,3 +20,11 @@ script's own count of `records/b<N>_v<K>.csv`. Truth is the page as adjudicated 
 | 13 | v13 | 359/500, 0 wrong | 359/500, 0 wrong | 359/500, 0 wrong | 71.8% | 0.8% | 0.027 | yes | yes |
 | 14 | v13 | 382/500, 1 wrong | 382/500, 1 wrong | 382/500, 1 wrong | 76.4% | 1.2% | 0.105 | no | yes |
 | 3 | v13 (in-sample) | — | — | 272/340, 0 wrong | 80.0% | 1.1% | 0.065 | yes | — |
+| 4 | v13 (in-sample) | — | — | 405/500, 0 wrong | 81.0% | 0.7% | 0.017 | yes | — |
+| 5 | v13 (in-sample) | — | — | 342/500, 0 wrong | 68.4% | 0.9% | 0.032 | yes | — |
+| 6 | v13 (in-sample) | — | — | 329/500, 0 wrong | 65.8% | 0.9% | 0.037 | yes | — |
+| 7 | v13 (in-sample) | — | — | 370/500, 0 wrong | 74.0% | 0.8% | 0.024 | yes | — |
+| 8 | v13 (in-sample) | — | — | 337/500, 0 wrong | 67.4% | 0.9% | 0.034 | yes | — |
+| 9 | v13 (in-sample) | — | — | 382/500, 0 wrong | 76.4% | 0.8% | 0.022 | yes | — |
+| 10 | v13 (in-sample) | — | — | 382/500, 0 wrong | 76.4% | 0.8% | 0.022 | yes | — |
+| 11 | v13 (in-sample) | — | — | 397/500, 0 wrong | 79.4% | 0.8% | 0.019 | yes | — |

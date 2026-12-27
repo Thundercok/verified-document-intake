@@ -176,3 +176,9 @@ def test_commit_check_names_missing_and_off_branch_commits(tmp_path, monkeypatch
         f"batch 5 (v5 @ {'0' * 40}): commit not in this repository",
     ]
     assert R.verify(m) == problems  # verify reports them instead of crashing in git ls-tree
+
+
+def test_committed_summary_matches_the_records():
+    """records/SUMMARY.md lagged the records: b4..b11 v13 rows were added without rerunning `summary`."""
+    committed = (ROOT / "audits" / "real_scans" / "records" / "SUMMARY.md").read_text(encoding="utf-8")
+    assert committed == R.render_summary(), "run: python audits/real_scans/rescore.py summary"
