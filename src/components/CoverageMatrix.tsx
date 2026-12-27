@@ -125,7 +125,7 @@ export function CoverageMatrix() {
             Selected: {activeScenario.label}
           </span>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Critical-field coverage by form">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
@@ -189,7 +189,7 @@ export function CoverageMatrix() {
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-mono text-slate-800">
                       {ft.fieldType}{' '}
-                      <span className="text-slate-400">({ft.fields} fields)</span>
+                      <span className="text-slate-500">({ft.fields} fields)</span>
                     </span>
                     <span className="font-mono font-semibold text-slate-900 tabular-nums">
                       {pct.toFixed(1)}%
@@ -210,7 +210,7 @@ export function CoverageMatrix() {
               Single-Form Deterministic Verifier Contributions
             </h3>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Verifier contributions">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
@@ -260,7 +260,7 @@ export function CoverageMatrix() {
           </div>
         </div>
 
-        <div className="max-h-72 overflow-y-auto">
+        <div className="max-h-72 overflow-y-auto" tabIndex={0} role="region" aria-label="Province code table">
           <table className="w-full text-left border-collapse text-xs">
             <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500">
               <tr>

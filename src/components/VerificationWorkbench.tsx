@@ -66,7 +66,7 @@ function GatePanel({ decision, checks }: { decision: GateDecision; checks: Check
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Verifier results">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
@@ -604,7 +604,7 @@ export function VerificationWorkbench() {
 
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
               <h3 className="text-xs font-semibold text-slate-500">Parsed Administrative Components</h3>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Parsed administrative components">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
