@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { REAL_SCAN_BATCH_AUDITS, type RealScanBatchAudit } from '../data/auditData';
+import { REAL_SCAN_BATCH_AUDITS, certifiedCount, type RealScanBatchAudit } from '../data/auditData';
 
 interface OcrCandidateSummary {
   name: string;
@@ -87,7 +87,9 @@ export function AuditBenchmarks() {
             </p>
           </div>
           <div className="text-xs font-mono text-slate-500 tabular-nums">
-            Certified on 7 of 11 tested batches
+            Certified on {certifiedCount(REAL_SCAN_BATCH_AUDITS).certified} of{' '}
+            {certifiedCount(REAL_SCAN_BATCH_AUDITS).tested} tested batches (4 of them only after adjudicating
+            listing disagreements against the page)
           </div>
         </div>
 

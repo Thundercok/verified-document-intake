@@ -20,6 +20,15 @@ export interface RealScanBatchAudit {
   keyFinding: string;
 }
 
+/** Certified ("certified" or "narrow") out of the batches whose certificate was tested. */
+export function certifiedCount(rows: RealScanBatchAudit[]): { certified: number; tested: number } {
+  const tested = rows.filter((r) => r.certified !== 'untested');
+  return {
+    certified: tested.filter((r) => r.certified === 'certified' || r.certified === 'narrow').length,
+    tested: tested.length,
+  };
+}
+
 export const REAL_SCAN_BATCH_AUDITS: RealScanBatchAudit[] = [
   {
     id: 'v3-b3',
@@ -30,9 +39,11 @@ export const REAL_SCAN_BATCH_AUDITS: RealScanBatchAudit[] = [
     coveragePct: 77.6,
     wrong: 3,
     upperBoundPct: 2.9,
-    pValue: null,
-    certified: 'untested',
-    verdict: 'GO, narrowly',
+    pValue: 0.728,
+    // PREREG.md "Third batch (v3)" item 3 pre-registered the certificate for this batch; it failed
+    // (records/SUMMARY.md: p = 0.728, certified: no).
+    certified: 'failed',
+    verdict: 'GO, narrowly; not certified',
     ruleSummary: 'Year rule + Qwen must agree with Apple Vision',
     keyFinding: 'Upper bound 2.9% (margin 0.1pp); Qwen rejects 30 correct Vision reads.',
   },

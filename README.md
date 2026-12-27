@@ -75,6 +75,7 @@ The audit record is mixed and intentionally preserved as such.
 
 - Real-scan evaluations include both passing and failed certification attempts, coverage shortfalls, OCR errors, and disagreements between portal listings and document pages.
 - The latest recorded batch (14, December 2026) did **not** meet the pre-registered certification threshold: 382 accepts, one wrong accept; one error required at least 388 accepts.
+- Of the 12 out-of-sample batches whose certificate was pre-registered (3–14), 7 certified against the page as adjudicated. In 4 of those 7 (batches 5, 8, 11, 13) at least one accepted value disagreed with the portal listing and was ruled correct by reading the page; scored against the listing, those 4 do not certify (3 of 12 would). Batch 13 is the only certification of the current version (v13); the next batch (14) failed. Adjudication was done by agents, not a person. Counts: `audits/real_scans/records/b<N>_v<K>.csv`.
 - Across the reported batches, multiple OCR engines made shared errors. Agreement between engines is therefore not proof of correctness.
 - Handwriting remains outside the supported target scope after poor measured results.
 - The CCCD QR pilot used synthetic payloads, not real-card validation.
