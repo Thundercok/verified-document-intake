@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, ChevronLeft, ChevronRight, X, FileText } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, X, FileText, ExternalLink } from 'lucide-react';
 
 interface VbcpDocItem {
   doc_id: string;
@@ -451,6 +451,22 @@ export function DatasetExplorer({
                     {selectedDoc.label.date ?? '—'}
                   </dd>
                 </div>
+                <div className="col-span-2">
+                  <dt className="text-slate-500">Label Source</dt>
+                  <dd className="text-slate-900 mt-0.5">
+                    {selectedDoc.label.source === 'listing'
+                      ? 'Portal listing'
+                      : selectedDoc.label.source === 'adjudicated'
+                        ? 'Adjudicated against the page'
+                        : selectedDoc.label.source}
+                    {(selectedDoc.listing.number !== selectedDoc.label.number ||
+                      selectedDoc.listing.date !== selectedDoc.label.date) && (
+                      <span className="block font-mono text-amber-800 mt-0.5">
+                        Listing said {selectedDoc.listing.number ?? '—'} · {selectedDoc.listing.date ?? '—'}
+                      </span>
+                    )}
+                  </dd>
+                </div>
                 <div>
                   <dt className="text-slate-500">PDF Format</dt>
                   <dd className="font-medium text-slate-900 mt-0.5">
@@ -513,6 +529,18 @@ export function DatasetExplorer({
               </div>
 
               <div className="border-t border-slate-200 pt-4 space-y-1">
+                {/* The labels are checked against the page; this is the page. */}
+                {/^https:\/\//.test(selectedDoc.url) && (
+                  <a
+                    href={selectedDoc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-900 underline underline-offset-2 hover:text-slate-700 mb-2"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Open source PDF ({new URL(selectedDoc.url).host})
+                  </a>
+                )}
                 <div className="text-xs text-slate-500 flex items-center gap-1.5">
                   <FileText className="h-3.5 w-3.5" />
                   SHA-256 Digest
