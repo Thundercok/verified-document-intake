@@ -34,6 +34,17 @@ Open http://localhost:3000.
 
 The development server binds to 127.0.0.1 by default. It has no authentication. Do not expose it to an untrusted network.
 
+Sections have their own links: `/#dataset` (corpus), `/#audits`, `/#coverage`; the verifier is `/`.
+
+To serve the production build instead of the Vite dev server:
+
+~~~bash
+npm run build
+npm start
+~~~
+
+`PORT` (default 3000; 0 picks a free port, and the one used is printed) and `HOST` (default 127.0.0.1) set where either server listens, e.g. `PORT=8080 npm run dev`.
+
 ### Checks
 
 ~~~bash
