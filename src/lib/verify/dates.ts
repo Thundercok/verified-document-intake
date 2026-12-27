@@ -184,7 +184,15 @@ export function parseDate(text: string): PartialDate {
   const raw = text.normalize('NFC').toLowerCase();
   const cleaned = clean(raw);
   const tokens = cleaned ? cleaned.split(' ') : [];
-  const numeric = numericReading(raw);
+  // An impossible numeric reading ("Quyết định 15/2024" is no month 15) must not hide a
+  // labelled date in the same field; it is reported only when nothing else reads.
+  let numeric: PartialDate | null = null;
+  let numericError: unknown = null;
+  try {
+    numeric = numericReading(raw);
+  } catch (err) {
+    numericError = err;
+  }
   if (tokens.includes('tháng') || tokens.includes('năm')) {
     let labelled: PartialDate | null = null;
     const readings = labelledSegments(tokens).map((segment) => {
@@ -207,6 +215,7 @@ export function parseDate(text: string): PartialDate {
     }
     if (labelled) return labelled;
   }
+  if (numericError) throw numericError;
   if (numeric) return numeric;
   const y = Y_ONLY.exec(raw);
   if (y) {

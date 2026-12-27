@@ -57,3 +57,9 @@ test('words after the year are not read as part of it', () => {
   assert.throws(() => parseDate('ngày 15 tháng 3 năm 2024 năm 2025'));
   assert.throws(() => parseDate('tháng 3 năm hai không hai bốn'), /ill-formed/);
 });
+
+test('an impossible number before a labelled date does not hide the date', () => {
+  assert.equal(parseDate('Quyết định 15/2024 ngày 5 tháng 3 năm 2024').formatted, '05/03/2024');
+  assert.throws(() => parseDate('15/2024'), /month 15/);
+  assert.throws(() => parseDate('ngày 31/02/2024'), /day 31/);
+});
