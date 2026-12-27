@@ -102,7 +102,15 @@ export function AuditBenchmarks() {
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={REAL_SCAN_BATCH_AUDITS} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="id" tick={{ fontSize: 11, fill: '#475569' }} />
+                  {/* interval 0: recharts otherwise hides labels that might touch (v13-b13 was unlabelled). */}
+                  <XAxis
+                    dataKey="id"
+                    interval={0}
+                    angle={-35}
+                    textAnchor="end"
+                    height={44}
+                    tick={{ fontSize: 10, fill: '#475569' }}
+                  />
                   <YAxis
                     yAxisId="left"
                     domain={[50, 90]}
@@ -113,6 +121,7 @@ export function AuditBenchmarks() {
                     yAxisId="right"
                     orientation="right"
                     domain={[0, 3.5]}
+                    ticks={[0, 1, 2, 3]}
                     tick={{ fontSize: 11, fill: '#dc2626' }}
                     unit="%"
                   />
@@ -290,19 +299,20 @@ export function AuditBenchmarks() {
                 <div className="text-xs font-medium text-slate-600 mb-3">
                   Character Error Rate (CER %, lower is better)
                 </div>
-                <div className="h-[300px] w-full">
+                <div className="w-full" style={{ height: Math.max(300, ocrChartData.length * 26) }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={ocrChartData}
                       layout="vertical"
-                      margin={{ top: 4, right: 20, left: 20, bottom: 4 }}
+                      margin={{ top: 4, right: 20, left: 4, bottom: 4 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
                       <XAxis type="number" unit="%" tick={{ fontSize: 11, fill: '#475569' }} />
                       <YAxis
                         type="category"
                         dataKey="name"
-                        width={175}
+                        interval={0}
+                        width={215}
                         tick={{ fontSize: 11, fill: '#334155' }}
                       />
                       <Tooltip
@@ -320,8 +330,8 @@ export function AuditBenchmarks() {
               </div>
 
               <div className="xl:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold text-slate-700">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-slate-700 whitespace-nowrap">
                     Per-Document CER Breakdown
                   </h3>
                   <select
