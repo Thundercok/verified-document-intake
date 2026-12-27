@@ -57,12 +57,12 @@ function GatePanel({ decision, checks }: { decision: GateDecision; checks: Check
             <span className="text-sm text-slate-700">{decision.reason}</span>
           </div>
         </div>
-        <div className="flex items-center gap-4 text-xs text-slate-500 font-mono tabular-nums">
-          <span>Match: {decision.matchCount}</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 font-mono tabular-nums">
+          <span className="whitespace-nowrap">Match: {decision.matchCount}</span>
           <span aria-hidden="true">·</span>
-          <span>Mismatch: {decision.mismatchCount}</span>
+          <span className="whitespace-nowrap">Mismatch: {decision.mismatchCount}</span>
           <span aria-hidden="true">·</span>
-          <span>Undetermined: {decision.undeterminedCount}</span>
+          <span className="whitespace-nowrap">Undetermined: {decision.undeterminedCount}</span>
         </div>
       </div>
 
@@ -229,7 +229,7 @@ export function VerificationWorkbench() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+        <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg max-w-full">
           {(
             [
               ['cccd', 'CCCD & Name'],
