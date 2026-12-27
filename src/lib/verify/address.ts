@@ -180,6 +180,8 @@ export function parseAddress(text: string): ParsedAddress {
   return { street, commune, district, province, era, newProvince };
 }
 
+const sides = (a: string | null, b: string | null) => (!a && !b ? 'both sides' : 'one side');
+
 export function compareAddresses(
   a: string | ParsedAddress,
   b: string | ParsedAddress,
@@ -207,7 +209,7 @@ export function compareAddresses(
     return mismatch(verifier, `province: district ${pa.district} vs ${pb.district}`);
   }
   if (!pa.commune || !pb.commune) {
-    return undetermined(verifier, 'province: commune missing on one side');
+    return undetermined(verifier, `province: commune missing on ${sides(pa.commune, pb.commune)}`);
   }
   if (!sameTextKey(pa.commune, pb.commune)) {
     return mismatch(verifier, `province: commune ${pa.commune} vs ${pb.commune}`);
@@ -216,7 +218,7 @@ export function compareAddresses(
     return undetermined(verifier, 'province: commune agrees but district missing');
   }
   if (!pa.street || !pb.street) {
-    return undetermined(verifier, 'commune: street detail missing on one side');
+    return undetermined(verifier, `commune: street detail missing on ${sides(pa.street, pb.street)}`);
   }
   if (!sameTextKey(pa.street, pb.street)) {
     return mismatch(verifier, `commune: street ${pa.street} vs ${pb.street}`);

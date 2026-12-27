@@ -9,6 +9,7 @@ import {
   checkMst,
   clean,
   cleanCopiedText,
+  compareAddresses,
   compareDates,
   compareNames,
   evaluateSelectiveGate,
@@ -371,4 +372,13 @@ test('real-scan batch numbers shown in the workbench match the per-document reco
     assert.equal(row.wrong, wrong.length, `${label} wrong`);
     assert.equal(row.coveragePct, Number(((100 * accepted.length) / records.length).toFixed(1)), `${label} coverage`);
   }
+});
+
+test('an address part absent from both copies is not reported as missing on one side', () => {
+  const both = compareAddresses('Phường 5, Quận 3, TP. HCM', 'P5, Q3, Hồ Chí Minh');
+  assert.equal(both.verdict, Verdict.UNDETERMINED);
+  assert.match(both.detail, /street detail missing on both sides/);
+  const one = compareAddresses('12 Lê Lợi, Phường 5, Quận 3, TP. HCM', 'P5, Q3, Hồ Chí Minh');
+  assert.match(one.detail, /street detail missing on one side/);
+  assert.match(compareAddresses('Quận 3, TP. HCM', 'Q3, Hồ Chí Minh').detail, /commune missing on both sides/);
 });
