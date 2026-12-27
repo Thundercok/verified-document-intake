@@ -48,6 +48,12 @@ from kie.joint import (
 cord = load_dataset("naver-clova-ix/cord-v2")
 funsd = load_dataset("nielsr/funsd")
 
+# 3 CORD train receipts are also in validation/test; kie.train drops them (see Fine-tuning).
+from kie.cord_bio import train_overlap
+overlap = train_overlap(cord["train"]["ground_truth"],
+                        {s: cord[s]["ground_truth"] for s in ("validation", "test")})
+cord["train"] = cord["train"].select([i for i in range(len(cord["train"])) if i not in overlap])
+
 cord_names, eval_only = cord_training_label_names(
     cord["train"]["ground_truth"], {s: cord[s]["ground_truth"] for s in ("validation", "test")},
 )
