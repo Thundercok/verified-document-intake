@@ -265,18 +265,27 @@ export async function createApp(options: { mountFrontend?: boolean } = {}) {
     });
     app.use(vite.middlewares);
   } else if (options.mountFrontend !== false) {
-    const distPath = path.resolve(__dirname, 'dist');
-    const indexPath = path.join(distPath, 'index.html');
-    if (!fs.existsSync(indexPath)) {
-      throw new Error(`Production build not found at ${indexPath}. Run "npm run build" before "npm start".`);
-    }
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(indexPath);
-    });
+    serveBuild(app, path.resolve(__dirname, 'dist'));
   }
 
   return app;
+}
+
+/** Serve a `vite build` output: its files, a 404 for missing build files, index.html otherwise. */
+export function serveBuild(app: express.Express, distPath: string) {
+  const indexPath = path.join(distPath, 'index.html');
+  if (!fs.existsSync(indexPath)) {
+    throw new Error(`Production build not found at ${indexPath}. Run "npm run build" before "npm start".`);
+  }
+  app.use(express.static(distPath));
+  // A missing build file is a 404, not the HTML page: after a rebuild, a tab still open asks
+  // for the old chunk names and must get an error it can report, not index.html as JavaScript.
+  app.use('/assets', (_req, res) => {
+    res.status(404).type('text/plain').send('Not found');
+  });
+  app.get('*', (_req, res) => {
+    res.sendFile(indexPath);
+  });
 }
 
 export function parseListenPort(raw: string | undefined): number {

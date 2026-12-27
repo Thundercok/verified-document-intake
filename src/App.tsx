@@ -7,6 +7,7 @@ import {
   Menu,
   X,
 } from 'lucide-react';
+import { SectionErrorBoundary } from './components/SectionErrorBoundary';
 import { VerificationWorkbench } from './components/VerificationWorkbench';
 
 // The other sections load on first visit, so the verifier (default view) does
@@ -229,12 +230,14 @@ export default function App() {
             <p className="text-sm text-slate-600 max-w-3xl">{currentNav.subtitle}</p>
           </div>
 
-          {section === 'verifier' && <VerificationWorkbench />}
-          <Suspense fallback={<div className="text-sm text-slate-500">Loading section…</div>}>
-            {section === 'dataset' && <DatasetExplorer overview={overview?.dataset ?? null} overviewError={overviewError} />}
-            {section === 'audits' && <AuditBenchmarks />}
-            {section === 'coverage' && <CoverageMatrix />}
-          </Suspense>
+          <SectionErrorBoundary key={section}>
+            {section === 'verifier' && <VerificationWorkbench />}
+            <Suspense fallback={<div className="text-sm text-slate-500">Loading section…</div>}>
+              {section === 'dataset' && <DatasetExplorer overview={overview?.dataset ?? null} overviewError={overviewError} />}
+              {section === 'audits' && <AuditBenchmarks />}
+              {section === 'coverage' && <CoverageMatrix />}
+            </Suspense>
+          </SectionErrorBoundary>
         </main>
       </div>
     </div>

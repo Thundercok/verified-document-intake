@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { createApp } from '../server';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import express from 'express';
+import { createApp, serveBuild } from '../server';
 
 let server: Server;
 let baseUrl: string;
@@ -218,4 +222,29 @@ test('dataset: document types by full name, and an unknown docType says which ex
   const unknown = await getJson(`/api/dataset?docType=${encodeURIComponent('qđ')}`);
   assert.equal(unknown.status, 400);
   assert.match(unknown.body.error, /docType" must be all or one of .*QĐ/);
+});
+
+test('a production build serves its files, 404s a missing chunk and index.html for routes', async () => {
+  const dist = mkdtempSync(join(tmpdir(), 'vdi-dist-'));
+  mkdirSync(join(dist, 'assets'));
+  writeFileSync(join(dist, 'index.html'), '<!doctype html><title>app</title>');
+  writeFileSync(join(dist, 'assets', 'main-abc.js'), 'export {};');
+  const app = express();
+  serveBuild(app, dist);
+  const build = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => build.once('listening', () => resolve()));
+  const url = `http://127.0.0.1:${(build.address() as AddressInfo).port}`;
+  try {
+    const chunk = await fetch(`${url}/assets/main-abc.js`);
+    assert.equal(chunk.status, 200);
+    // An old chunk name after a rebuild used to come back 200 with index.html.
+    const stale = await fetch(`${url}/assets/DatasetExplorer-old.js`);
+    assert.equal(stale.status, 404);
+    assert.doesNotMatch(await stale.text(), /<!doctype/i);
+    const route = await fetch(`${url}/some/page`);
+    assert.equal(route.status, 200);
+    assert.match(await route.text(), /<title>app<\/title>/);
+  } finally {
+    await new Promise<void>((resolve) => build.close(() => resolve()));
+  }
 });
