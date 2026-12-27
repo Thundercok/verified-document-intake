@@ -75,3 +75,7 @@ test('a field label with ngày, or a time after the year, does not break the dat
   }
   assert.equal(parseDate('ngày 05 tháng 03 năm 20 24').formatted, '05/03/2024');
 });
+
+test('two numeric dates are refused even next to a labelled one', () => {
+  assert.throws(() => parseDate('1/1/2026 - 3/1/2026, ngày 5 tháng 3 năm 2024'), /two different dates/);
+});

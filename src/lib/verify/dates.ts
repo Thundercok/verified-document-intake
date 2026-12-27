@@ -199,6 +199,8 @@ export function parseDate(text: string): PartialDate {
   try {
     numeric = numericReading(raw);
   } catch (err) {
+    // two numeric dates stay a refusal whatever else the field says
+    if (err instanceof Error && err.message.startsWith('two different dates')) throw err;
     numericError = err;
   }
   if (tokens.includes('tháng') || tokens.includes('năm')) {
