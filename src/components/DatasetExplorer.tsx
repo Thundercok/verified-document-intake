@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search, ChevronLeft, ChevronRight, X, FileText } from 'lucide-react';
 
 interface VbcpDocItem {
@@ -67,6 +67,15 @@ export function DatasetExplorer({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<VbcpDocItem | null>(null);
+  const inspectorRef = useRef<HTMLDivElement>(null);
+
+  // Below the xl breakpoint the inspector sits under the 25-row table, so a tap on a row
+  // used to change nothing on screen. Bring it into view and give it focus.
+  useEffect(() => {
+    if (!selectedDoc || !inspectorRef.current) return;
+    inspectorRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    inspectorRef.current.focus({ preventScroll: true });
+  }, [selectedDoc]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -170,6 +179,7 @@ export function DatasetExplorer({
             <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               value={query}
+              aria-label="Search documents"
               onChange={(e) => {
                 setQuery(e.target.value);
                 setPage(1);
@@ -320,7 +330,19 @@ export function DatasetExplorer({
                           }`}
                         >
                           <td className="py-2.5 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">
-                            {doc.doc_id}
+                            {/* The row is clickable; this button is the same action for keyboard users. */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedDoc(doc);
+                              }}
+                              aria-pressed={active}
+                              aria-label={`Inspect ${doc.doc_id}`}
+                              className="font-mono text-xs text-slate-700 hover:underline cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                            >
+                              {doc.doc_id}
+                            </button>
                           </td>
                           <td className="py-2.5 px-3 font-mono text-xs text-slate-600 tabular-nums">
                             B{doc.batch}
@@ -392,7 +414,13 @@ export function DatasetExplorer({
           </div>
 
           {selectedDoc && (
-            <div className="xl:col-span-4 p-5 bg-slate-50/50 space-y-5">
+            <div
+              ref={inspectorRef}
+              tabIndex={-1}
+              role="region"
+              aria-label={`Document ${selectedDoc.doc_id}`}
+              className="xl:col-span-4 p-5 bg-slate-50/50 space-y-5 focus:outline-none scroll-mt-4"
+            >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-xs text-slate-500 font-mono">
