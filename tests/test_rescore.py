@@ -144,3 +144,35 @@ def test_run_stops_before_building_a_sandbox(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="batch 99 is not in frozen.json"):
         R.main(["run", "99"])
     assert not (tmp_path / "sandbox").exists()
+
+
+def test_every_frozen_commit_exists_and_is_an_ancestor_of_head():
+    """A history rewrite must fail loudly, not when someone next re-scores a batch."""
+    assert R.commit_problems(R.load_manifest()) == []
+
+
+def test_commit_check_names_missing_and_off_branch_commits(tmp_path, monkeypatch):
+    import subprocess
+
+    def sh(*a):
+        return subprocess.run(["git", *a], cwd=tmp_path, capture_output=True, text=True, check=True).stdout.strip()
+
+    sh("init", "-q", "-b", "main")
+    sh("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "a")
+    on_main = sh("rev-parse", "HEAD")
+    sh("checkout", "-q", "-b", "side")
+    sh("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "b")
+    off_branch = sh("rev-parse", "HEAD")
+    sh("checkout", "-q", "main")
+    monkeypatch.setattr(R, "ROOT", tmp_path)
+    m = {"batches": [
+        {"batch": 3, "version": 3, "commit": on_main},
+        {"batch": 4, "version": 4, "commit": off_branch},
+        {"batch": 5, "version": 5, "commit": "0" * 40},
+    ]}
+    problems = R.commit_problems(m)
+    assert problems == [
+        f"batch 4 (v4 @ {off_branch}): commit is not an ancestor of HEAD",
+        f"batch 5 (v5 @ {'0' * 40}): commit not in this repository",
+    ]
+    assert R.verify(m) == problems  # verify reports them instead of crashing in git ls-tree

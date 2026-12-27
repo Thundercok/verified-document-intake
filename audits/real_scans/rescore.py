@@ -151,8 +151,31 @@ def entry_for(manifest: dict, batch: int, as_version: int | None) -> dict:
     return e
 
 
-def verify(manifest: dict) -> list[str]:
+def commit_problems(manifest: dict, head: str = "HEAD") -> list[str]:
+    """Every frozen commit must exist and be an ancestor of ``head``.
+
+    A history rewrite (rebase, squash, force-push) would leave frozen.json pointing at commits that
+    are gone or off the branch; rescore would then fail late or score code nobody can find in the
+    history. This makes that loud. Needs full history (CI checks out with fetch-depth: 0).
+    """
     problems = []
+    if git("rev-parse", "--is-shallow-repository") == "true":
+        problems.append("shallow clone: frozen commits cannot be checked (fetch the full history)")
+        return problems
+    for e in manifest["batches"]:
+        c = e["commit"]
+        where = f"batch {e['batch']} (v{e['version']} @ {c})"
+        if subprocess.run(["git", "cat-file", "-e", f"{c}^{{commit}}"], cwd=ROOT, capture_output=True).returncode:
+            problems.append(f"{where}: commit not in this repository")
+        elif subprocess.run(["git", "merge-base", "--is-ancestor", c, head], cwd=ROOT, capture_output=True).returncode:
+            problems.append(f"{where}: commit is not an ancestor of {head}")
+    return problems
+
+
+def verify(manifest: dict) -> list[str]:
+    problems = commit_problems(manifest)
+    if problems:
+        return problems
     for e in manifest["batches"]:
         now = code_blobs(e["commit"])
         if now != e["blobs"]:

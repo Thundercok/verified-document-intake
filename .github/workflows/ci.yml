@@ -82,3 +82,8 @@ jobs:
 
       - name: Test
         run: python -m pytest -rs tests
+
+      # Every commit frozen.json pins must exist and be an ancestor of HEAD, with the code blobs it
+      # records: a history rewrite fails here instead of when a batch is next re-scored.
+      - name: Frozen commits are in the history
+        run: python audits/real_scans/rescore.py verify
