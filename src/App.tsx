@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   ShieldCheck,
   Database,
@@ -93,6 +93,23 @@ export default function App() {
       .catch((err) => setOverviewError(err instanceof Error ? err.message : String(err)));
   }, []);
 
+  // The mobile menu covers the page: Escape closes it, focus starts on its close button and
+  // goes back to the menu button when it closes.
+  const closeMenuRef = useRef<HTMLButtonElement>(null);
+  const openMenuRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    closeMenuRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      openMenuRef.current?.focus();
+    };
+  }, [mobileNavOpen]);
+
   const currentNav = NAV_ITEMS.find((item) => item.id === section) ?? NAV_ITEMS[0];
 
   const handleNavClick = (id: SectionId) => {
@@ -150,12 +167,18 @@ export default function App() {
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative w-64 max-w-[80vw] bg-white border-r border-slate-200 flex flex-col z-50">
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            className="relative w-64 max-w-[80vw] bg-white border-r border-slate-200 flex flex-col z-50"
+          >
             <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
               <span className="text-sm font-bold tracking-tight text-slate-900">
                 Verified Document Intake
               </span>
               <button
+                ref={closeMenuRef}
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
                 aria-label="Close navigation menu"
@@ -195,6 +218,7 @@ export default function App() {
         <header className="h-14 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-8 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={openMenuRef}
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation menu"
