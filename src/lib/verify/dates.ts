@@ -2,11 +2,12 @@ import { parseNumberWords } from './numberWords';
 import { Check, match, mismatch, undetermined } from './result';
 import { clean } from './text';
 
-// A numeric date may not continue with another separator: "12/2023/QĐ-UBND" is a document
-// number (số ký hiệu), not "December 2023".
-const NOT_CONTINUED = String.raw`(?![0-9]|\s*[/.-]\s*[0-9\p{L}])`;
-const DMY = new RegExp(String.raw`(?<![0-9])([0-9]{1,2})\s*([/.-])\s*([0-9]{1,2})\s*\2\s*([0-9]{4})` + NOT_CONTINUED, 'u');
-const MY = new RegExp(String.raw`(?<![0-9/.-])([0-9]{1,2})\s*[/.-]\s*([0-9]{4})` + NOT_CONTINUED, 'u');
+// A numeric date may not run on into a document number: "12/2023/QĐ-UBND" (số ký hiệu) is not
+// "December 2023". A slash, or the date's own separator with no space, continues the number;
+// "15/03/2024 - Hà Nội" or "15.03.2024. Nơi cấp" is a date followed by other text.
+const notContinued = (sep: string) => String.raw`(?![0-9]|\s*/\s*[0-9\p{L}]|${sep}[0-9\p{L}])`;
+const DMY = new RegExp(String.raw`(?<![0-9])([0-9]{1,2})\s*([/.-])\s*([0-9]{1,2})\s*\2\s*([0-9]{4})` + notContinued(String.raw`\2`), 'u');
+const MY = new RegExp(String.raw`(?<![0-9/.-])([0-9]{1,2})\s*([/.-])\s*([0-9]{4})` + notContinued(String.raw`\2`), 'u');
 const Y_ONLY = /^\s*([0-9]{4})\s*$/;
 const NO_DATE = 'no date found';
 const YEAR_FIRST = /(?<![0-9])[0-9]{4}\s*([/.-])\s*[0-9]{1,2}\s*\1\s*[0-9]{1,2}(?![0-9])/;
@@ -63,23 +64,34 @@ function parseTokenValue(tok: string[]): number | null {
 }
 
 /**
- * The year after 'năm': the leading digit tokens, or the longest leading run of number words.
- * Text after the year ("năm 2026 của Bộ trưởng", "năm 2024 (TT 12/2023)") is not part of it.
+ * The year after 'năm': the leading digit tokens, or the longest leading run of number words that
+ * reads as a year. Text after the year ("năm 2026 của Bộ trưởng", "năm 2024 (TT 12/2023)") is not
+ * part of it, unless it starts another date.
  */
+const DATE_LABELS = new Set(['ngày', 'tháng', 'năm']);
+
 function parseYearValue(tok: string[]): number | null {
   if (tok.length === 0) return null;
-  let digits = 0;
-  while (digits < tok.length && /^[0-9]+$/.test(tok[digits])) digits++;
-  if (digits > 0) return Number(tok.slice(0, digits).join(''));
-  let firstError: unknown = null;
-  for (let end = tok.length; end > 0; end--) {
-    try {
-      return parseTokenValue(tok.slice(0, end));
-    } catch (err) {
-      firstError ??= err;
+  let end = 1;
+  if (/^[0-9]+$/.test(tok[0])) {
+    while (end < tok.length && /^[0-9]+$/.test(tok[end])) end++;
+  } else {
+    end = 0;
+    for (let n = tok.length; n >= 1 && end === 0; n--) {
+      try {
+        const v = parseTokenValue(tok.slice(0, n));
+        if (v !== null && v >= 1000 && v <= 2999) end = n;
+      } catch {
+        // a shorter run may still read
+      }
     }
+    // nothing reads as a year: report the whole run's own error ("ill-formed tens"), not "year 2"
+    if (end === 0) return parseTokenValue(tok);
   }
-  throw firstError;
+  if (tok.slice(end).some((t) => DATE_LABELS.has(t))) {
+    throw new Error('more than one date in the field');
+  }
+  return parseTokenValue(tok.slice(0, end));
 }
 
 function parseLabelled(tokens: string[]): PartialDate {
@@ -163,7 +175,7 @@ function numericReading(raw: string): PartialDate | null {
   }
   const my = MY.exec(raw);
   if (my) {
-    return createPartialDate(Number(my[2]), Number(my[1]), null);
+    return createPartialDate(Number(my[3]), Number(my[1]), null);
   }
   return null;
 }

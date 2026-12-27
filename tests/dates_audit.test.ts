@@ -34,3 +34,26 @@ test('existing readings still hold', () => {
   assert.equal(compareDates('Số 12/3/45 ngày 5 tháng 3 năm 2024', '05/03/2024').verdict, Verdict.MATCH);
   assert.equal(compareDates('05/2026', '2026').verdict, Verdict.UNDETERMINED);
 });
+
+test('a date followed by other text after a dash or a full stop still reads', () => {
+  for (const s of ['15/03/2024 - Hà Nội', '15.03.2024. Nơi cấp', '15/03/2024 - 10:30', '15/03/2024-Hà Nội']) {
+    assert.equal(parseDate(s).formatted, '15/03/2024', s);
+  }
+  assert.throws(() => parseDate('1/2024/TT-BTC'));
+});
+
+test('words after the year are not read as part of it', () => {
+  for (const s of [
+    'ngày 15 tháng 3 năm 2024 tại Hà Nội',
+    'Ngày 15 tháng 03 năm 2024, Giám đốc',
+    'ngày 15 tháng 3 năm 2024 (bản chính)',
+    'ngày 15 tháng 3 năm 2024 lúc 10:30',
+    'ngày mười lăm tháng ba năm hai nghìn không trăm hai mươi tư tại Hà Nội',
+  ]) {
+    assert.equal(parseDate(s).formatted, '15/03/2024', s);
+  }
+  assert.equal(parseDate('năm 2024 tại Hà Nội').formatted, '../../2024');
+  assert.equal(parseDate('ngày 5 tháng năm năm 2024').formatted, '05/05/2024');
+  assert.throws(() => parseDate('ngày 15 tháng 3 năm 2024 năm 2025'));
+  assert.throws(() => parseDate('tháng 3 năm hai không hai bốn'), /ill-formed/);
+});
