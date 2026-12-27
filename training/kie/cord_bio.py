@@ -446,6 +446,29 @@ def check_disjoint_splits(splits: Mapping[str, Iterable[str | Mapping[str, Any]]
     return counts
 
 
+def train_overlap(
+    train: Iterable[str | Mapping[str, Any]],
+    held_out: Mapping[str, Iterable[str | Mapping[str, Any]]],
+) -> dict[int, str]:
+    """``{train row index: held-out split name}`` for train receipts whose annotation is also in a
+    held-out split (same ``document_fingerprint``).
+
+    The published CORD v2 splits have such receipts: train 766 = test 69, and train 15 / 489 =
+    validation 35 / 67 (checked 2026-12-28 on ``naver-clova-ix/cord-v2``). Training on them
+    scores the test copy as if unseen.
+    """
+    owner: dict[str, str] = {}
+    for name, ground_truths in held_out.items():
+        for ground_truth in ground_truths:
+            owner.setdefault(document_fingerprint(ground_truth), name)
+    overlap: dict[int, str] = {}
+    for index, ground_truth in enumerate(train):
+        name = owner.get(document_fingerprint(ground_truth))
+        if name is not None:
+            overlap[index] = name
+    return overlap
+
+
 def to_funsd_record(
     ground_truth: str | Mapping[str, Any],
     label_names: Sequence[str],

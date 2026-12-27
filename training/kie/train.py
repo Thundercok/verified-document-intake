@@ -111,9 +111,12 @@ def _head(split: Any, limit: int | None) -> Any:
     return split if limit is None else split.select(range(min(limit, len(split))))
 
 
-def load_splits(args: argparse.Namespace) -> tuple[list[str], Any, dict[str, Any], dict[str, list[str]]]:
-    """Label names, the training split, ``{name: test split}`` in the joint schema, and the CORD
-    entities that only evaluation splits contain (``{split: [entity, ...]}``)."""
+def load_splits(
+    args: argparse.Namespace,
+) -> tuple[list[str], Any, dict[str, Any], dict[str, list[str]], list[dict[str, Any]]]:
+    """Label names, the training split, ``{name: test split}`` in the joint schema, the CORD
+    entities that only evaluation splits contain (``{split: [entity, ...]}``), and the CORD train
+    receipts dropped because they are also in validation/test."""
     from datasets import concatenate_datasets, load_dataset
 
     from .joint import convert_cord_split, cord_training_label_names, merge_label_names, remap_funsd_split
@@ -123,11 +126,24 @@ def load_splits(args: argparse.Namespace) -> tuple[list[str], Any, dict[str, Any
     funsd = load_dataset("nielsr/funsd") if use_funsd else None
     cord = load_dataset("naver-clova-ix/cord-v2") if use_cord else None
 
+    cord_dropped: list[dict[str, Any]] = []
     if cord:
-        from .cord_bio import check_disjoint_splits
+        from .cord_bio import parse_ground_truth, train_overlap
 
-        # CORD's own splits are taken as given; refuse to train if a receipt annotation is in two of them.
-        check_disjoint_splits({name: cord[name]["ground_truth"] for name in ("train", "validation", "test")})
+        # CORD v2's published train split holds 3 receipts that are also in validation/test (one in
+        # test). They are dropped from training so the test score is not on seen receipts; the
+        # dropped ids go to metrics.json. (Refusing to train, as before, made cord/joint unusable.)
+        overlap = train_overlap(
+            cord["train"]["ground_truth"], {name: cord[name]["ground_truth"] for name in ("validation", "test")},
+        )
+        if overlap:
+            ground_truths = cord["train"]["ground_truth"]
+            for index, held_out in sorted(overlap.items()):
+                cord_dropped.append({"train_image_id": parse_ground_truth(ground_truths[index]).image_id,
+                                     "also_in": held_out})
+            cord["train"] = cord["train"].select([i for i in range(len(cord["train"])) if i not in overlap])
+            print(f"CORD: dropped {len(overlap)} train receipt(s) also in validation/test: "
+                  + ", ".join(f"train {d['train_image_id']} ({d['also_in']})" for d in cord_dropped))
     funsd_names = funsd["train"].features["ner_tags"].feature.names if funsd else ["O"]
     cord_names, eval_only = ["O"], {}
     if cord:
@@ -148,7 +164,7 @@ def load_splits(args: argparse.Namespace) -> tuple[list[str], Any, dict[str, Any
         train_parts.append(convert_cord_split(_head(cord["train"], args.max_train_docs), **convert))
         tests["cord-test"] = convert_cord_split(_head(cord["test"], args.max_eval_docs), **convert)
     train = concatenate_datasets(train_parts) if len(train_parts) > 1 else train_parts[0]
-    return label_names, train, tests, eval_only
+    return label_names, train, tests, eval_only, cord_dropped
 
 
 def to_windows(split: Any, processor: Any, args: argparse.Namespace) -> Any:
@@ -196,7 +212,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    label_names, train, tests, eval_only = load_splits(args)
+    label_names, train, tests, eval_only, cord_dropped = load_splits(args)
     processor = LayoutLMv3Processor.from_pretrained(args.model, apply_ocr=False)
     train_windows = to_windows(train, processor, args).select_columns(MODEL_COLUMNS).with_format("torch")
     test_windows = {name: to_windows(split, processor, args) for name, split in tests.items()}
@@ -241,6 +257,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
             "allow_eval_only_labels": args.allow_eval_only_labels,
             "train_documents": len(train), "train_windows": len(train_windows),
             "max_train_docs": args.max_train_docs, "max_eval_docs": args.max_eval_docs,
+            "cord_train_dropped_overlap": cord_dropped,
         },
         "train_loss": train_result.training_loss,
         "label_names": label_names,

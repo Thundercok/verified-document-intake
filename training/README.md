@@ -140,6 +140,13 @@ python -m kie.train --data joint --output-dir runs/joint --fp16
 the label list and entity scores for `funsd-test` and/or `cord-test`.
 No validation-based model selection is done: the last checkpoint is scored.
 
+The published CORD v2 train split holds three receipts whose annotation is also in
+validation (train 15, 489) or test (train 766 = test 69). `kie.train` drops them
+from training, prints which, and lists them in `metrics.json` under
+`settings.cord_train_dropped_overlap`, so CORD training uses 797 receipts and no
+test receipt is seen in training (`kie.cord_bio.train_overlap`; checked on
+`naver-clova-ix/cord-v2`, 2026-12-28).
+
 A CPU smoke run of 4 steps on 4 documents per dataset completed on 2026-12-14
 (torch 2.15.0, transformers 5.27.1); its scores mean nothing beyond "the
 pipeline runs":

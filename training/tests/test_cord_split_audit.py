@@ -57,3 +57,50 @@ def test_same_receipt_in_train_and_test_is_detected():
     assert check({"train": [ROWS[1]], "test": [ROWS[0]]}) == {"train": 1, "test": 1}
     with pytest.raises(C.CordFormatError, match="in both train and test"):
         check({"train": [moved], "test": [ROWS[0]]})
+
+
+def _other_receipt(row, tag):
+    """A different receipt: same layout, one word changed."""
+    other = copy.deepcopy(row)
+    other["valid_line"][0]["words"][0]["text"] += tag
+    return other
+
+
+def test_train_receipts_also_held_out_are_found_by_content():
+    moved = copy.deepcopy(ROWS[0])
+    moved["meta"]["split"], moved["meta"]["image_id"] = "train", 766
+    overlap = C.train_overlap([ROWS[1], moved, _other_receipt(ROWS[1], "x")], {"validation": [], "test": [ROWS[0]]})
+    assert overlap == {1: "test"}
+    assert C.train_overlap(ROWS[1:], {"test": [ROWS[0]]}) == {}
+
+
+def test_load_splits_drops_cord_train_receipts_that_are_in_test(monkeypatch):
+    """Real CORD v2 has 3 such receipts; refusing them (the earlier check) stopped every cord/joint run."""
+    datasets = pytest.importorskip("datasets")
+    from PIL import Image
+
+    from kie import train
+
+    def split(rows, name):
+        gts = []
+        for i, row in enumerate(rows):
+            row = copy.deepcopy(row)
+            row["meta"]["split"], row["meta"]["image_id"] = name, i
+            gts.append(json.dumps(row))
+        return datasets.Dataset.from_dict(
+            {"image": [Image.new("RGB", (r["meta"]["image_size"]["width"], r["meta"]["image_size"]["height"]), "white")
+                       for r in rows],
+             "ground_truth": gts},
+            features=datasets.Features({"image": datasets.Image(), "ground_truth": datasets.Value("string")}),
+        )
+
+    cord = datasets.DatasetDict({
+        "train": split([ROWS[1], ROWS[0], _other_receipt(ROWS[1], "x")], "train"),  # ROWS[0] is also in test
+        "validation": split([_other_receipt(ROWS[1], "y")], "validation"),
+        "test": split([ROWS[0]], "test"),
+    })
+    monkeypatch.setattr(datasets, "load_dataset", lambda name: cord)
+    args = train.parse_args(["--output-dir", "out", "--data", "cord", "--allow-eval-only-labels"])
+    _, train_split, tests, _, dropped = train.load_splits(args)
+    assert len(train_split) == 2 and len(tests["cord-test"]) == 1
+    assert dropped == [{"train_image_id": 1, "also_in": "test"}]
