@@ -2,8 +2,11 @@ import { parseNumberWords } from './numberWords';
 import { Check, match, mismatch, undetermined } from './result';
 import { clean } from './text';
 
-const DMY = /(?<![0-9])([0-9]{1,2})\s*([/.-])\s*([0-9]{1,2})\s*\2\s*([0-9]{4})(?![0-9])/;
-const MY = /(?<![0-9])([0-9]{1,2})\s*[/.-]\s*([0-9]{4})(?![0-9])/;
+// A numeric date may not continue with another separator: "12/2023/QĐ-UBND" is a document
+// number (số ký hiệu), not "December 2023".
+const NOT_CONTINUED = String.raw`(?![0-9]|\s*[/.-]\s*[0-9\p{L}])`;
+const DMY = new RegExp(String.raw`(?<![0-9])([0-9]{1,2})\s*([/.-])\s*([0-9]{1,2})\s*\2\s*([0-9]{4})` + NOT_CONTINUED, 'u');
+const MY = new RegExp(String.raw`(?<![0-9/.-])([0-9]{1,2})\s*[/.-]\s*([0-9]{4})` + NOT_CONTINUED, 'u');
 const Y_ONLY = /^\s*([0-9]{4})\s*$/;
 const NO_DATE = 'no date found';
 const YEAR_FIRST = /(?<![0-9])[0-9]{4}\s*([/.-])\s*[0-9]{1,2}\s*\1\s*[0-9]{1,2}(?![0-9])/;
@@ -99,8 +102,7 @@ function parseLabelled(tokens: string[]): PartialDate {
   throw new Error(`${NO_DATE}: write dd/mm/yyyy or 'ngày … tháng … năm …'`);
 }
 
-export function parseDate(text: string): PartialDate {
-  const raw = text.normalize('NFC').toLowerCase();
+function numericReading(raw: string): PartialDate | null {
   const dmy = DMY.exec(raw);
   if (dmy) {
     return createPartialDate(Number(dmy[4]), Number(dmy[3]), Number(dmy[1]));
@@ -109,13 +111,33 @@ export function parseDate(text: string): PartialDate {
   if (my) {
     return createPartialDate(Number(my[2]), Number(my[1]), null);
   }
+  return null;
+}
+
+export function parseDate(text: string): PartialDate {
+  const raw = text.normalize('NFC').toLowerCase();
+  const cleaned = clean(raw);
+  const tokens = cleaned ? cleaned.split(' ') : [];
+  const numeric = numericReading(raw);
+  if (tokens.includes('tháng') || tokens.includes('năm')) {
+    let labelled: PartialDate | null = null;
+    try {
+      labelled = parseLabelled(tokens);
+    } catch {
+      labelled = null;
+    }
+    if (numeric && labelled && numeric.formatted !== labelled.formatted) {
+      throw new Error(`two different dates in one field (${numeric.formatted} and ${labelled.formatted})`);
+    }
+    if (labelled) return labelled;
+  }
+  if (numeric) return numeric;
   const y = Y_ONLY.exec(raw);
   if (y) {
     return createPartialDate(Number(y[1]), null, null);
   }
-  const cleaned = clean(raw);
   try {
-    return parseLabelled(cleaned ? cleaned.split(' ') : []);
+    return parseLabelled(tokens);
   } catch (err) {
     if (err instanceof Error && err.message.startsWith(NO_DATE)) {
       if (YEAR_FIRST.test(raw)) {
