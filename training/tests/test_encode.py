@@ -85,3 +85,17 @@ def test_long_document_is_split_and_every_word_labelled_once(stride):
 def test_stride_must_be_smaller_than_max_length():
     with pytest.raises(ValueError, match="stride"):
         encode_documents(None, [], [], [], max_length=8, stride=8)
+
+
+def test_stride_must_leave_room_for_the_special_tokens():
+    # The real tokenizer panics (not raises) at max_length 64, stride 62: 64 - 2 special tokens = 62.
+    processor = _toy_processor()
+    from PIL import Image
+
+    with pytest.raises(ValueError, match="special tokens"):
+        encode_documents(processor, [], [], [], max_length=64, stride=62)
+    out = encode_documents(
+        processor, [Image.new("RGB", (32, 32))], [["a"] * 80], [[[0, 0, 1, 1]] * 80], [[0] * 80],
+        max_length=64, stride=61,
+    )
+    assert len(out["input_ids"]) > 1

@@ -23,6 +23,7 @@ from typing import Any, Sequence
 
 DATA_CHOICES = ("funsd", "cord", "joint")
 MODEL_COLUMNS = ["input_ids", "attention_mask", "bbox", "pixel_values", "labels"]
+SPECIAL_TOKENS = 2  # <s> and </s> that the LayoutLMv3 tokenizer adds to every window
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -52,8 +53,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
                         help="CORD labels come from the train split only; keep entities seen only in "
                              "validation/test as untrainable classes instead of stopping")
     args = parser.parse_args(argv)
-    if not 0 <= args.stride < args.max_length:
-        parser.error("--stride must be in [0, --max-length)")
+    # LayoutLMv3 adds <s> and </s> to every window; the stride has to fit in what is left, or
+    # the tokenizer panics in the first encoding step, after both datasets were downloaded.
+    if args.max_length <= SPECIAL_TOKENS:
+        parser.error(f"--max-length must be more than {SPECIAL_TOKENS}, got {args.max_length}")
+    if not 0 <= args.stride < args.max_length - SPECIAL_TOKENS:
+        parser.error(
+            f"--stride {args.stride} must be in [0, {args.max_length - SPECIAL_TOKENS}) "
+            f"(--max-length {args.max_length} minus the {SPECIAL_TOKENS} special tokens of each window); "
+            f"pass a smaller --stride"
+        )
     for flag, value in (("--batch-size", args.batch_size), ("--grad-accum", args.grad_accum),
                         ("--max-train-docs", args.max_train_docs), ("--max-eval-docs", args.max_eval_docs)):
         if value is not None and value < 1:

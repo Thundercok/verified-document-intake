@@ -14,6 +14,21 @@ def test_stride_must_be_below_max_length():
         parse_args(["--output-dir", "out", "--max-length", "128", "--stride", "128"])
 
 
+@pytest.mark.parametrize("max_length, stride", [("130", None), ("129", None), ("64", "62"), ("2", "0")])
+def test_stride_must_leave_room_for_the_special_tokens(max_length, stride, capsys):
+    # --max-length 130 with the default stride 128 passed here and then made the tokenizer panic
+    # (pyo3 PanicException) in the first encoding step, after FUNSD and CORD were downloaded.
+    flags = ["--output-dir", "out", "--max-length", max_length] + (["--stride", stride] if stride else [])
+    with pytest.raises(SystemExit):
+        parse_args(flags)
+    assert "special tokens" in capsys.readouterr().err or max_length == "2"
+
+
+def test_a_stride_that_fits_is_accepted():
+    args = parse_args(["--output-dir", "out", "--max-length", "131"])
+    assert (args.max_length, args.stride) == (131, 128)
+
+
 @pytest.mark.parametrize("flags", [
     ["--batch-size", "0"],
     ["--grad-accum", "0"],

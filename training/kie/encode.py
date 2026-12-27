@@ -76,6 +76,14 @@ def encode_documents(
     """
     if not 0 <= stride < max_length:
         raise ValueError(f"stride must be in [0, max_length), got {stride}")
+    # The tokenizer counts the window without its special tokens (<s>, </s>) and panics, not
+    # raises, when the stride does not fit in what is left.
+    special = processor.tokenizer.num_special_tokens_to_add()
+    if stride >= max_length - special:
+        raise ValueError(
+            f"stride {stride} leaves no new tokens per window: max_length {max_length} minus "
+            f"{special} special tokens is {max_length - special}; use a stride below that"
+        )
     encoding = processor(
         list(images),
         [list(w) for w in words],
