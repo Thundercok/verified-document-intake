@@ -77,8 +77,36 @@ const NAV_ITEMS: {
   },
 ];
 
+const SECTION_IDS: readonly SectionId[] = ['verifier', 'dataset', 'audits', 'coverage'];
+
+/** The section named in the URL hash (#dataset, #audits, #coverage); the verifier otherwise. */
+function sectionFromHash(hash: string): SectionId {
+  const id = hash.replace(/^#/, '');
+  return (SECTION_IDS as readonly string[]).includes(id) ? (id as SectionId) : 'verifier';
+}
+
 export default function App() {
-  const [section, setSection] = useState<SectionId>('verifier');
+  // The section lives in the URL hash, so a reload keeps it, Back returns to the previous
+  // section and a link can point at the corpus or the audits.
+  const [section, setSectionState] = useState<SectionId>(() =>
+    typeof window === 'undefined' ? 'verifier' : sectionFromHash(window.location.hash),
+  );
+  const setSection = (id: SectionId) => {
+    setSectionState(id);
+    const hash = id === 'verifier' ? '' : `#${id}`;
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash || window.location.pathname + window.location.search);
+    }
+  };
+  useEffect(() => {
+    const onPop = () => setSectionState(sectionFromHash(window.location.hash));
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onPop);
+    };
+  }, []);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [overviewError, setOverviewError] = useState<string | null>(null);
