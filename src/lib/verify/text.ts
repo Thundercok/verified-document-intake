@@ -101,6 +101,17 @@ export function dropNumberLabel(text: string): string {
 }
 
 /**
+ * Drop a label copied in front of an ID number, with or without a colon: "MST 0100109106",
+ * "CCCD số 001095012345", "Mã số thuế: 0100109106". Only a prefix of letters (and "/", ".", "#", "№")
+ * directly followed by a digit is dropped; an ID itself never starts with a letter.
+ */
+export function dropIdLabel(text: string): string {
+  const s = dropNumberLabel(text);
+  const m = /^[\p{L}\p{M}\s./#№]+(?=[0-9])/u.exec(s.trimStart());
+  return m && /\p{L}/u.test(m[0]) ? s.trimStart().slice(m[0].length) : s;
+}
+
+/**
  * Compare two renderings of a person's name.
  * MATCH only when every syllable has the same letters and the same tone.
  */

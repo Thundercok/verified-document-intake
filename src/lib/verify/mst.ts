@@ -1,5 +1,5 @@
 import { parseCccd } from './ids';
-import { dropNumberLabel } from './text';
+import { dropIdLabel } from './text';
 import { Check, match, mismatch, undetermined } from './result';
 
 export const MST_WEIGHTS = [31, 29, 23, 19, 17, 13, 7, 5, 3] as const;
@@ -9,7 +9,7 @@ const STRIP_MST = /[\s.]/g;
 const UNICODE_DASH = /[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
 
 function compactMst(text: string): string {
-  return dropNumberLabel(text).replace(UNICODE_DASH, '-').replace(STRIP_MST, '');
+  return dropIdLabel(text).replace(UNICODE_DASH, '-').replace(STRIP_MST, '');
 }
 const BASE10 = /^[0-9]{10}$/;
 const BRANCH13 = /^([0-9]{10})-?([0-9]{3})$/;

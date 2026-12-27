@@ -1,13 +1,13 @@
 import { parseAddress } from './address';
 import { parseDate } from './dates';
 import { Check, match, mismatch, undetermined } from './result';
-import { dropNumberLabel, dropTextLabel, foldDiacritics } from './text';
+import { dropIdLabel, dropTextLabel, foldDiacritics } from './text';
 import { CCCD_PROVINCE_CODES, OLD_TO_NEW, PROVINCES_POST_2025 } from './vnAdmin';
 
 const STRIP_ID = /[\s.\-\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
 
-/** Digits of an ID number as typed or copied: separators and a leading "Số CCCD:" label dropped. */
-const compactId = (text: string) => dropNumberLabel(text).replace(STRIP_ID, '');
+/** Digits of an ID number as typed or copied: separators and a leading "Số CCCD:" / "CCCD số" label dropped. */
+const compactId = (text: string) => dropIdLabel(text).replace(STRIP_ID, '');
 
 export interface CccdInfo {
   number: string;
@@ -62,11 +62,20 @@ export function checkCccdFormat(text: string, verifier = 'V_CCCD_FORMAT'): Check
   }
 }
 
+// Values as printed or typed: "Nam", "Nữ giới", bilingual "Nữ / Female" (the card's own label is "Giới tính / Sex").
+const SEX_WORDS: Record<string, 'nam' | 'nữ'> = { nam: 'nam', male: 'nam', nu: 'nữ', female: 'nữ' };
+
 function normaliseSex(text: string): 'nam' | 'nữ' | null {
-  const folded = foldDiacritics(dropTextLabel(text));
-  if (folded === 'nam' || folded === 'male') return 'nam';
-  if (folded === 'nu' || folded === 'female') return 'nữ';
-  return null;
+  const words = foldDiacritics(dropTextLabel(text)).split(' ').filter(Boolean);
+  if (words.length === 0 || words.length > 3) return null;
+  if (words.length === 2 && words[1] === 'gioi' && (words[0] === 'nam' || words[0] === 'nu')) {
+    return SEX_WORDS[words[0]];
+  }
+  if (words.includes('gioi')) return null;
+  const read = new Set(words.map((w) => (Object.hasOwn(SEX_WORDS, w) ? SEX_WORDS[w] : null)));
+  // "Nam / Male" is one reading; "Nam / Female" or any other word is not read
+  if (read.size !== 1 || read.has(null)) return null;
+  return [...read][0];
 }
 
 export function checkCccdConsistency(

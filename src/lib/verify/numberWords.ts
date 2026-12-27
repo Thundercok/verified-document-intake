@@ -185,6 +185,9 @@ export function parseNumberWords(text: string): number {
 }
 
 const CURRENCY_SUFFIX = /\s*(đồng|vnđ|vnd|đ|₫)\s*$/u;
+// A sentence end ("100.000 đồng.", "./.") and the ",-" written after a whole amount ("100.000,- đ").
+const END_MARK = /\s*(?:\.\/\.|\.)\s*$/u;
+const WHOLE_MARK = /,\s*-\s*(?=(?:đồng|vnđ|vnd|đ|₫)?\s*$)/u;
 const CURRENCY_PREFIX = /^\s*(vnđ|vnd|₫)\s*/u;
 const PLAIN_DIGITS = /^[0-9]+$/;
 const GROUPED_DIGITS = /^[0-9]{1,3}(?:([.,])[0-9]{3})(?:\1[0-9]{3})*$/;
@@ -194,6 +197,8 @@ export function parseAmountDigits(text: string): number {
     .normalize('NFC')
     .trim()
     .toLowerCase()
+    .replace(END_MARK, '')
+    .replace(WHOLE_MARK, '')
     .replace(CURRENCY_SUFFIX, '')
     .replace(CURRENCY_PREFIX, '')
     .replace(/\s+/g, '');
