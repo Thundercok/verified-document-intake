@@ -93,6 +93,14 @@ export function dropTextLabel(text: string): string {
   return text.slice(colon.index + 1);
 }
 
+/**
+ * Trim what is copied around an ID or tax number but is not part of it: brackets and quotes, and a
+ * closing full stop or comma ("(0012…)", "MST: 0100109106,"). Labels are dropIdLabel's job.
+ */
+export function trimNumberEdges(text: string): string {
+  return text.trim().replace(/^[(\[“"'‘]+/u, '').replace(/[.,;)\]”"'’]+$/u, '').trim();
+}
+
 /** Drop a leading label copied with a number: "Mã số thuế: 0100109106", "Số / No.: 0740…". The label holds no digit. */
 export function dropNumberLabel(text: string): string {
   const colon = LABEL_COLON.exec(text);

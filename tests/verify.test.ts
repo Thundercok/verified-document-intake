@@ -400,3 +400,12 @@ test('an amount copied with its cell label, brackets, a full stop or a note stil
     assert.throws(() => parseAmountDigits(s), Error, s);
   }
 });
+
+test('an ID or tax number copied with a bracket or a closing full stop or comma still reads', () => {
+  for (const s of ['CCCD số 001203012345', '001203012345.', 'Số CCCD: 001203012345,', '(001203012345)', 'No. 001 203 012 345']) {
+    assert.equal(parseCccd(s).number, '001203012345', s);
+  }
+  for (const s of ['MST 0100109106', 'Mã số thuế 0100109106.', '0100109106,', 'Tax code 0100109106-001)']) {
+    assert.equal(checkMst(s).check.verdict, Verdict.MATCH, s);
+  }
+});

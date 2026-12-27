@@ -1,13 +1,13 @@
 import { parseAddress } from './address';
 import { parseDate } from './dates';
 import { Check, match, mismatch, undetermined } from './result';
-import { dropIdLabel, dropTextLabel, foldDiacritics } from './text';
+import { dropIdLabel, dropTextLabel, foldDiacritics, trimNumberEdges } from './text';
 import { CCCD_PROVINCE_CODES, OLD_TO_NEW, PROVINCES_POST_2025 } from './vnAdmin';
 
 const STRIP_ID = /[\s.\-\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
 
 /** Digits of an ID number as typed or copied: separators and a leading "Số CCCD:" / "CCCD số" label dropped. */
-const compactId = (text: string) => dropIdLabel(text).replace(STRIP_ID, '');
+const compactId = (text: string) => trimNumberEdges(dropIdLabel(trimNumberEdges(text))).replace(STRIP_ID, '');
 
 export interface CccdInfo {
   number: string;
