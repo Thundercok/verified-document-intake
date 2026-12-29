@@ -40,3 +40,17 @@ test('impossible calendar dates still fail', () => {
   assert.throws(() => parseDate('31/04/2026'), /day 31 out of range/);
   assert.equal(parseDate('29/02/2024').formatted, '29/02/2024');
 });
+
+test("a day and month written before 'tháng' without 'ngày' are read, not dropped", () => {
+  // used to read as ../../2024 on both sides: two different dates in the same year compared as MATCH
+  assert.equal(parseDate('15 tháng 3 năm 2024').formatted, '15/03/2024');
+  assert.equal(parseDate('Hà Nội, 15 tháng 3 năm 2024').formatted, '15/03/2024');
+  assert.equal(parseDate('mùng 5 tháng 3 năm 2024').formatted, '05/03/2024');
+  assert.equal(parseDate('hai mươi mốt tháng năm năm 2024').formatted, '21/05/2024');
+  assert.equal(parseDate('Hà Nội tháng 3 năm 2024').formatted, '../03/2024');
+  assert.equal(compareDates('15 tháng 3 năm 2024', '20 tháng 5 năm 2024').verdict, Verdict.MISMATCH);
+  assert.equal(compareDates('Hà Nội, 15 tháng 3 năm 2024', '15/03/2024').verdict, Verdict.MATCH);
+  assert.equal(compareDates('45 tháng 3 năm 2024', '45 tháng 3 năm 2024').verdict, Verdict.MISMATCH);
+  // a number of months is no day: refused, not read as day 3 of no month
+  assert.throws(() => parseDate('trong 3 tháng năm 2024'), /day 3 without a month/);
+});

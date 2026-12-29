@@ -100,6 +100,23 @@ function parseYearValue(tok: string[]): number | null {
   return parseTokenValue(tok.slice(0, end));
 }
 
+/** The day written right before 'tháng' when there is no 'ngày': digits or number words, or null. */
+function dayBefore(before: string[]): number | null {
+  for (let n = Math.min(4, before.length); n >= 1; n--) {
+    const run = before.slice(before.length - n).filter((t) => !DAY_PREFIX.has(t));
+    if (run.length === 0) continue;
+    try {
+      const v = parseTokenValue(run);
+      if (v !== null && v >= 1 && v <= 31) return v;
+    } catch {
+      // a shorter run may still read
+    }
+  }
+  const last = before[before.length - 1];
+  // a number that is no day ("45 tháng 3") is reported by createPartialDate, not dropped
+  return /^[0-9]+$/.test(last) ? Number(last) : null;
+}
+
 function parseLabelled(tokens: string[]): PartialDate {
   let tok = [...tokens];
   let day: number | null = null;
@@ -115,17 +132,27 @@ function parseLabelled(tokens: string[]): PartialDate {
     const dayTok = tok.slice(start, thangIdx).filter((t) => !DAY_PREFIX.has(t));
     day = parseTokenValue(dayTok);
     tok = tok.slice(thangIdx);
+  } else {
+    // "15 tháng 3 năm 2024" or "Hà Nội, 15 tháng 3 năm 2024" with no 'ngày': the day is the number
+    // right before 'tháng'. Skipping to 'năm' here used to keep only the year, so two different
+    // dates in the same year compared as an exact match.
+    const thangIdx = tok.indexOf('tháng');
+    if (thangIdx > 0) {
+      day = dayBefore(tok.slice(0, thangIdx));
+      tok = tok.slice(thangIdx);
+    }
   }
   if (tok.length > 0 && tok[0] === 'tháng') {
     const errors: string[] = [];
     for (let j = 1; j < tok.length; j++) {
       if (tok[j] !== 'năm') continue;
       try {
-        return createPartialDate(
-          parseYearValue(tok.slice(j + 1)),
-          parseTokenValue(tok.slice(1, j)),
-          day,
-        );
+        const month = parseTokenValue(tok.slice(1, j));
+        if (day !== null && month === null) {
+          // "trong 3 tháng năm 2024" (3 months) is no day 3 of an unknown month
+          throw new Error(`day ${day} without a month`);
+        }
+        return createPartialDate(parseYearValue(tok.slice(j + 1)), month, day);
       } catch (err) {
         errors.push(err instanceof Error ? err.message : String(err));
       }
